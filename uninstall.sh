@@ -14,7 +14,7 @@ if command -v herdr-app >/dev/null && HERDR_APP_HOME=$HERDR herdr-app status >/d
 fi
 node "$KIT/lib/merge.mjs" uninstall --share "$SHARE" --herdr "$HERDR"
 while IFS= read -r p; do
-  case $p in "$HERDR"/*|"$HOME"/.local/*) rm -rf -- "$p" ;; *) echo "skipped unexpected path: $p" ;; esac
+  case $p in "$HERDR"/*|"$HOME"/.local/*|"$HOME"/.claude/skills/herdr) rm -rf -- "$p" ;; *) echo "skipped unexpected path: $p" ;; esac
 done < "$MANIFEST"
 rm -rf -- "$SHARE"
 echo "Removed herdr-kit. Your task lists in ~/.local/state/herdr-tasks were kept."

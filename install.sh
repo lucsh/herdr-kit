@@ -88,6 +88,7 @@ add herdr/themes/luc.json "$HERDR/themes/luc.json"
 for m in "$KIT"/herdr/mods/*/; do m=$(basename "$m"); add "herdr/mods/$m" "$HERDR/mods/$m"; done
 add bin/tasks "$BIN/tasks"
 add claude/statusline.sh "$SHARE/statusline.sh"
+add claude/skills/herdr "$HOME/.claude/skills/herdr"
 add calendar "$CAL"
 add notify "$NOTIFY"
 if [ "$RESUME" = 1 ]; then
