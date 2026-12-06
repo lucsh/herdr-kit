@@ -17,6 +17,7 @@ My Herdr desktop app setup, for any Mac.
 - **GitHub banners.** A macOS banner, from a small helper app called `HerdrNotify.app`, fires when someone asks you for a review by name, when CI finishes failing on one of your PRs, when one of your PRs becomes ready to merge, and when one is merged. Click a banner to open the PR. Herdr checks GitHub once a minute while it's open. After a gap (lid closed, Herdr quit) or a burst of more than 3 events, you get one summary banner instead.
 - **Calendar panel.** It shows today's macOS Calendar events with a now line and Join buttons for video calls. **Sync** forces your accounts to refresh (it has Calendar.app reload them, opening it hidden if needed). A small helper app, `HerdrCalendar.app`, reads the calendar with its own permission; the installer builds it.
 - **Right column.** Calendar sits above Tasks, half the height each; drag the divider between them to change the split, or the column's left edge to change its width. The tab-bar buttons show and hide each half, and `cmd-shift-g` toggles the whole column.
+- **Sub-agents from any session.** A `herdr` Claude Code skill: ask any Claude session running in Herdr to "spin up a sub-agent for X", and it starts a worker in its own terminal with `hc`, waits for it and reports back. The worker shows as that session's child, and you can attach to it at any time.
 - **Optional (`--with-resume`):** after a reboot, each terminal resumes the Claude session it was running.
 
 ## Requirements
@@ -60,6 +61,7 @@ Every file it edits is backed up first as `<file>.bak-herdr-kit-<time>`.
 | Layout, theme, mods | `~/.config/herdr-app/` (or `$HERDR_APP_HOME`) |
 | `tasks` command | `~/.local/bin/tasks` (needs to be on your PATH) |
 | herdr-tasks checkout | `~/.local/share/herdr-tasks` |
+| `herdr` Claude Code skill | `~/.claude/skills/herdr/` |
 | Status line and hook scripts, install manifest | `~/.local/share/herdr-kit/` |
 | Calendar helper (source, build script, app) | `~/.local/share/herdr-calendar/` |
 | GitHub banner helper (source, build script, app) | `~/.local/share/herdr-notify/` |

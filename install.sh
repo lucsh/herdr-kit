@@ -54,7 +54,7 @@ report() {
 need() { if command -v "$1" >/dev/null; then report ok "$1"; else report FAIL "$1 not found" "$2"; fi; }
 
 [ "$CHECK" = 1 ] && echo "Prerequisites:"
-if [ -d /Applications/Herdr.app ]; then report ok "Herdr app"; else report FAIL "Herdr app not installed" "download it from herdr.dev (person)"; fi
+if [ -d /Applications/Herdr.app ] || [ -d "$HOME/Applications/Herdr.app" ]; then report ok "Herdr app"; else report FAIL "Herdr app not installed" "download it from herdr.dev (person)"; fi
 if [ -d "$HERDR" ]; then report ok "Herdr home $HERDR"; else report FAIL "$HERDR missing" "open the Herdr app once (person)"; fi
 if command -v herdr-app >/dev/null; then
   v=$(herdr-app --version 2>/dev/null | awk '{print $2}')
@@ -88,6 +88,7 @@ add herdr/themes/luc.json "$HERDR/themes/luc.json"
 for m in "$KIT"/herdr/mods/*/; do m=$(basename "$m"); add "herdr/mods/$m" "$HERDR/mods/$m"; done
 add bin/tasks "$BIN/tasks"
 add claude/statusline.sh "$SHARE/statusline.sh"
+add claude/skills/herdr "$HOME/.claude/skills/herdr"
 add calendar "$CAL"
 add notify "$NOTIFY"
 if [ "$RESUME" = 1 ]; then
