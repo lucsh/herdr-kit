@@ -4,15 +4,15 @@
 set -euo pipefail
 
 KIT=$(cd "$(dirname "$0")" && pwd)
-HERDR=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+. "$KIT/lib/platform.sh"
 SHARE=$HOME/.local/share/herdr-kit
 MANIFEST=$SHARE/manifest.txt
 
 [ -f "$MANIFEST" ] || { echo "herdr-kit is not installed (no $MANIFEST)"; exit 0; }
-if command -v herdr-app >/dev/null && HERDR_APP_HOME=$HERDR herdr-app status >/dev/null 2>&1; then
-  HERDR_APP_HOME=$HERDR herdr-app do layout.switch '{"name":"main"}' >/dev/null || true
+if [ -n "$HERDR_APP" ] && herdr_app status >/dev/null 2>&1; then
+  herdr_app do layout.switch '{"name":"main"}' >/dev/null || true
 fi
-node "$KIT/lib/merge.mjs" uninstall --share "$SHARE" --herdr "$HERDR"
+node "$KIT/lib/merge.mjs" uninstall --share "$SHARE" --herdr "$HERDR" --platform "$PLATFORM"
 while IFS= read -r p; do
   case $p in "$HERDR"/*|"$HOME"/.local/*|"$HOME"/.claude/skills/herdr) rm -rf -- "$p" ;; *) echo "skipped unexpected path: $p" ;; esac
 done < "$MANIFEST"

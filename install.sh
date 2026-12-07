@@ -5,7 +5,7 @@ set -euo pipefail
 
 KIT=$(cd "$(dirname "$0")" && pwd)
 . "$KIT/kit.env"
-HERDR=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+. "$KIT/lib/platform.sh"
 SHARE=$HOME/.local/share/herdr-kit
 TASKS_DIR=$HOME/.local/share/herdr-tasks
 CAL=$HOME/.local/share/herdr-calendar
@@ -23,7 +23,7 @@ Usage: ./install.sh [--check] [--with-resume] [--force]
   --check        report prerequisites and anything that would block the install,
                  change nothing, exit 1 if a required item fails
   --with-resume  also resume each terminal's Claude session after a reboot
-                 (a SessionStart/SessionEnd hook and a line in ~/.zshrc)
+                 (a SessionStart/SessionEnd hook and a line in ~/.zshrc or ~/.bashrc)
   --force        back up (*.bak-herdr-kit-*) and replace files of the same name
                  that this kit did not install, instead of stopping
 EOF
@@ -42,7 +42,7 @@ done
 
 # ── preflight ────────────────────────────────────────────────────────────────
 # Each line: ok, warn (works, minus a feature) or FAIL (install can't run), then the fix.
-# "(person)" marks a fix only the person at the Mac can do.
+# "(person)" marks a fix only the person at the computer can do.
 fails=0
 # Records one check result; prints it in --check mode, or when it isn't ok.
 report() {
@@ -53,26 +53,46 @@ report() {
 # FAIL unless command $1 exists; $2 is the fix.
 need() { if command -v "$1" >/dev/null; then report ok "$1"; else report FAIL "$1 not found" "$2"; fi; }
 
-[ "$CHECK" = 1 ] && echo "Prerequisites:"
-if [ -d /Applications/Herdr.app ] || [ -d "$HOME/Applications/Herdr.app" ]; then report ok "Herdr app"; else report FAIL "Herdr app not installed" "download it from herdr.dev (person)"; fi
-if [ -d "$HERDR" ]; then report ok "Herdr home $HERDR"; else report FAIL "$HERDR missing" "open the Herdr app once (person)"; fi
-if command -v herdr-app >/dev/null; then
-  v=$(herdr-app --version 2>/dev/null | awk '{print $2}')
+[ "$CHECK" = 1 ] && echo "Prerequisites ($PLATFORM):"
+# Package hints for this computer.
+if [ "$PLATFORM" = macos ]; then pkg() { echo "brew install $1"; }; else pkg() { echo "sudo apt install $1"; }; fi
+case $PLATFORM in
+  macos) report ok "macOS" ;;
+  wsl) report ok "WSL, installing into Windows Herdr" ;;
+  *) report warn "Linux is untested" "the Calendar panel and banners need macOS" ;;
+esac
+if herdr_installed; then report ok "Herdr app"; else report FAIL "Herdr app not installed" "download it from herdr.dev (person)"; fi
+if [ -n "$HERDR" ] && [ -d "$HERDR" ]; then report ok "Herdr home $HERDR"; else report FAIL "${HERDR:-Herdr home} missing" "open the Herdr app once (person)"; fi
+if [ "$PLATFORM" = wsl ]; then
+  if herdr_wsl_on; then report ok "Herdr runs in WSL"
+  else report FAIL "Herdr isn't set to use WSL" "open Herdr; if it is open, Settings › Machines › This computer, pick this distro, then Restart (person)"; fi
+fi
+if [ -n "$HERDR_APP" ]; then
+  v=$(herdr_app --version 2>/dev/null | tr -d '\r' | awk '{print $2}')
   if [ "$v" = "$HERDR_BUILT" ]; then report ok "herdr-app $v"
   else report warn "Herdr $v, kit built against $HERDR_BUILT" "fine; the my-* mods are copies and won't get Herdr's updates"; fi
-else report warn "herdr-app not on PATH" "mod checks and the layout switch are skipped; press ctrl-shift-l in Herdr after"; fi
-need git "xcode-select --install (person)"
-need jq "brew install jq"
-need rsync "brew install rsync"
+else report warn "herdr-app not found" "mod checks and the layout switch are skipped; press ctrl-shift-l in Herdr after"; fi
+if [ "$PLATFORM" = macos ]; then need git "xcode-select --install (person)"; else need git "$(pkg git)"; fi
+need jq "$(pkg jq)"
+need rsync "$(pkg rsync)"
 if command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ]; then report ok "node $(node -v)"
-else report FAIL "Node.js 20+ not found" "brew install node (or nvm install 22)"; fi
-if ! command -v gh >/dev/null; then report warn "gh not found" "brew install gh, then gh auth login (person); needed by the Pull requests panel and GitHub banners"
+elif [ "$PLATFORM" = macos ]; then report FAIL "Node.js 20+ not found" "brew install node (or nvm install 22)"
+else report FAIL "Node.js 20+ not found" "$(pkg nodejs) (or nvm install 22)"; fi
+gh_fix=$(pkg gh)
+if ! command -v gh >/dev/null; then report warn "gh not found" "$gh_fix, then gh auth login (person); needed by the Pull requests panel and GitHub banners"
 elif gh auth status >/dev/null 2>&1; then report ok "gh signed in"
 else report warn "gh not signed in" "gh auth login (person); needed by the Pull requests panel and GitHub banners"; fi
-if command -v swiftc >/dev/null; then report ok "swiftc"
-else report warn "swiftc not found" "xcode-select --install (person); needed to build the Calendar and GitHub banner helpers"; fi
-if [ "$RESUME" = 1 ]; then need python3 "xcode-select --install (person)"; fi
-case ":$PATH:" in *":$BIN:"*) report ok "$BIN on PATH" ;; *) report warn "$BIN not on PATH" "add it to ~/.zshrc so agents can run tasks" ;; esac
+if [ "$PLATFORM" = macos ]; then
+  if command -v swiftc >/dev/null; then report ok "swiftc"
+  else report warn "swiftc not found" "xcode-select --install (person); needed to build the Calendar and GitHub banner helpers"; fi
+else
+  report warn "Calendar panel is macOS only" "it shows a note; hide it with its tab-bar button"
+  [ "$PLATFORM" = wsl ] && report ok "GitHub banners as Windows notifications (agent alerts stay in Herdr)"
+fi
+if [ "$RESUME" = 1 ]; then
+  if [ "$PLATFORM" = macos ]; then need python3 "xcode-select --install (person)"; else need python3 "$(pkg python3)"; fi
+fi
+case ":$PATH:" in *":$BIN:"*) report ok "$BIN on PATH" ;; *) report warn "$BIN not on PATH" "add it to $(shell_rc) so agents can run tasks" ;; esac
 if [ -f "$HOME/.claude/settings.json" ] && jq -e '.statusLine' "$HOME/.claude/settings.json" >/dev/null 2>&1 \
   && [ "$(jq -r '.statusLine.command // ""' "$HOME/.claude/settings.json")" != "$SHARE/statusline.sh" ]; then
   report warn "Claude Code already has a status line" "it is kept; the installer prints one line to add for the Herdr status bar"
@@ -89,8 +109,10 @@ for m in "$KIT"/herdr/mods/*/; do m=$(basename "$m"); add "herdr/mods/$m" "$HERD
 add bin/tasks "$BIN/tasks"
 add claude/statusline.sh "$SHARE/statusline.sh"
 add claude/skills/herdr "$HOME/.claude/skills/herdr"
-add calendar "$CAL"
-add notify "$NOTIFY"
+if [ "$PLATFORM" = macos ]; then
+  add calendar "$CAL"
+  add notify "$NOTIFY"
+fi
 if [ "$RESUME" = 1 ]; then
   add herdr/claude-resume.zsh "$HERDR/claude-resume.zsh"
   add claude/herdr-app-session-label.py "$SHARE/herdr-app-session-label.py"
@@ -134,18 +156,21 @@ for i in "${!dsts[@]}"; do
   s=${srcs[$i]} d=${dsts[$i]}
   mkdir -p "$(dirname "$d")"
   existed=0; [ -e "$d" ] && existed=1
-  if [ -d "$s" ]; then rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json --exclude HerdrCalendar.app --exclude HerdrNotify.app --exclude .built-source.sha "$s/" "$d/"
+  # Windows folders (/mnt/<drive>) can't take Unix owners and modes.
+  case $d in /mnt/[a-z]/*) keep=(-rlt) ;; *) keep=(-a) ;; esac
+  if [ -d "$s" ]; then rsync "${keep[@]}" --delete --exclude gpui-kit.d.ts --exclude jsconfig.json --exclude HerdrCalendar.app --exclude HerdrNotify.app --exclude .built-source.sha "$s/" "$d/"
   else cp "$s" "$d"; fi
   # Only what this kit created (or --force replaced) is ours to remove later; an identical file
   # that was already there stays the person's.
   [ "$existed" = 0 ] && ! ours "$d" && echo "$d" >> "$MANIFEST"
 done
 mkdir -p "$HOME/.cache/herdr-claude"
-chmod +x "$BIN/tasks" "$SHARE/statusline.sh" "$CAL/build.sh" "$NOTIFY/build.sh"
+chmod +x "$BIN/tasks" "$SHARE/statusline.sh"
+[ "$PLATFORM" = macos ] && chmod +x "$CAL/build.sh" "$NOTIFY/build.sh"
 
 # ── calendar helper (its own app, so it gets its own Calendars permission) ───
 # Built only when missing or its source changed: each build is a new signature, and macOS asks again.
-if command -v swiftc >/dev/null; then
+if [ "$PLATFORM" = macos ] && command -v swiftc >/dev/null; then
   want=$(cat "$CAL/src/main.swift" "$CAL/src/Info.plist" | shasum | cut -c1-40)
   if [ ! -d "$CAL/HerdrCalendar.app" ] || [ "$(cat "$CAL/.built-source.sha" 2>/dev/null)" != "$want" ]; then
     echo "Building the calendar helper"
@@ -156,7 +181,7 @@ if command -v swiftc >/dev/null; then
 fi
 
 # ── GitHub banner helper (its own app, so its notifications have their own name and permission) ──
-if command -v swiftc >/dev/null; then
+if [ "$PLATFORM" = macos ] && command -v swiftc >/dev/null; then
   want=$(cat "$NOTIFY/src/main.swift" "$NOTIFY/src/Info.plist" | shasum | cut -c1-40)
   if [ ! -d "$NOTIFY/HerdrNotify.app" ] || [ "$(cat "$NOTIFY/.built-source.sha" 2>/dev/null)" != "$want" ]; then
     echo "Building the GitHub banner helper"
@@ -178,16 +203,15 @@ fi
 
 # ── settings merges ──────────────────────────────────────────────────────────
 echo "Merging settings"
-node "$KIT/lib/merge.mjs" install --share "$SHARE" --herdr "$HERDR" $([ "$RESUME" = 1 ] && echo --resume)
+node "$KIT/lib/merge.mjs" install --share "$SHARE" --herdr "$HERDR" --platform "$PLATFORM" --rc "$(shell_rc)" $([ "$RESUME" = 1 ] && echo --resume)
 
 # ── checks ───────────────────────────────────────────────────────────────────
-if command -v herdr-app >/dev/null; then
-  export HERDR_APP_HOME=$HERDR
+if [ -n "$HERDR_APP" ]; then
   for m in "$KIT"/herdr/mods/*/; do
     m=$(basename "$m")
-    herdr-app check "$HERDR/mods/$m" >/dev/null 2>&1 || echo "warning: mods/$m failed \`herdr-app check $HERDR/mods/$m\`"
+    herdr_app check "$(winpath "$HERDR/mods/$m")" >/dev/null 2>&1 || echo "warning: mods/$m failed \`herdr-app check $HERDR/mods/$m\`"
   done
-  if herdr-app status >/dev/null 2>&1; then herdr-app do layout.switch '{"name":"main-md"}' >/dev/null && echo "Switched Herdr to main-md"
+  if herdr_app status >/dev/null 2>&1; then herdr_app do layout.switch '{"name":"main-md"}' >/dev/null && echo "Switched Herdr to main-md"
   else echo "Open Herdr and press ctrl-shift-l to pick the main-md layout"; fi
 fi
 echo "Done. New Claude/Codex sessions will know about \`tasks\`."

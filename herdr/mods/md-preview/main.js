@@ -1,7 +1,18 @@
 // Markdown preview pane. props.file: a .md file to show; without one, lists the .md files under the focused folder.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, checking, notify, home, props as hostProps } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, checking, notify, home, window, props as hostProps } from "herdr";
+
+/** Opens a folder or URL with the system's opener: Finder, Explorer (from WSL or Windows), or xdg-open. */
+function openExternal(target) {
+  const platform = window()?.platform;
+  if (platform === "macos") return exec("open", [target]).catch(() => {});
+  if (platform === "windows") {
+    return exec("sh", ["-c", 'case "$1" in /*) exec explorer.exe "$(wslpath -w "$1")";; *) exec explorer.exe "$1";; esac', "sh", target])
+      .catch(() => exec("explorer.exe", [target])).catch(() => {});
+  }
+  return exec("xdg-open", [target]).catch(() => {});
+}
 
 const dirname = (p) => p.replace(/\/[^/]*$/, "") || "/";
 // A markdown path in copied text ("Wrote docs/plan.md:12", "`~/notes.md`"), resolved against root.
@@ -62,7 +73,7 @@ export default class MdPreview extends View {
   }
 
   link(url, cx) {
-    if (/^[a-z]+:/i.test(url)) { exec("open", [url]); return; }
+    if (/^[a-z]+:/i.test(url)) { openExternal(url); return; }
     const target = url.split("#")[0];
     if (target) this.open(target.startsWith("/") ? target : `${dirname(this.file)}/${target}`, cx);
   }

@@ -1,6 +1,6 @@
 # Installing herdr-kit
 
-You are installing this kit on a Mac for the person at it. `README.md` says what the kit adds; `install.sh` is the authority on what it checks and changes. Some fixes need the person's hands (a browser sign-in, a macOS dialog): the check output marks those `(person)`. Ask, wait for them, then continue.
+You are installing this kit for the person at the computer: on a Mac, or on Windows from inside WSL (see README's "Windows (WSL)"; `install.sh` detects which). On Windows, skip the macOS-only checks below: there's no Calendar helper or HerdrNotify app, and `herdr-app` is `herdr-app.exe`. `README.md` says what the kit adds; `install.sh` is the authority on what it checks and changes. Some fixes need the person's hands (a browser sign-in, a macOS dialog): the check output marks those `(person)`. Ask, wait for them, then continue.
 
 ## Steps
 
