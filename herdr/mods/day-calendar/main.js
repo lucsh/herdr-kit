@@ -3,7 +3,18 @@
 // file, reruns the helper every 5 minutes, and Sync asks macOS to refresh the calendar accounts first.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, readTextFile, watchFolder, theme, home } from "herdr";
+import { exec, readTextFile, watchFolder, theme, home, window } from "herdr";
+
+/** Opens a folder or URL with the system's opener: Finder, Explorer (from WSL or Windows), or xdg-open. */
+function openExternal(target) {
+  const platform = window()?.platform;
+  if (platform === "macos") return exec("open", [target]).catch(() => {});
+  if (platform === "windows") {
+    return exec("sh", ["-c", 'case "$1" in /*) exec explorer.exe "$(wslpath -w "$1")";; *) exec explorer.exe "$1";; esac', "sh", target])
+      .catch(() => exec("explorer.exe", [target])).catch(() => {});
+  }
+  return exec("xdg-open", [target]).catch(() => {});
+}
 
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -51,6 +62,8 @@ export default class DayCalendar extends View {
 
   /** Runs the helper in the background; sync = refresh remote accounts first. */
   fetch(cx, sync) {
+    // The helper reads the macOS calendar; elsewhere there's nothing to run.
+    if (window() && window().platform !== "macos") { this.unsupported = true; cx.notify(); return; }
     if (sync) this.syncingSince = Date.now();
     cx.spawn(async cx => {
       const r = await exec("open", ["-n", "-g", "-a", this.app, ...(sync ? ["--args", "--sync"] : [])]).catch(() => null);
@@ -87,7 +100,7 @@ export default class DayCalendar extends View {
         .child(div().truncate().text_size(11).text_color(t.dim).child(current ? `now · ends ${hm(end)}` : e.location || e.calendar)))
       .when(Boolean(e.link) && !past, el => el.child(div().id(`join-${e.id}-${e.start}`).flex_none().px(8).h(22).flex().items_center().rounded(6)
         .text_size(11.5).cursor_pointer().bg(current ? t.accent : t.hover).text_color(current ? t.accent_foreground : t.foreground)
-        .on_click(() => exec("open", [e.link])).child("Join")));
+        .on_click(() => openExternal(e.link)).child("Join")));
   }
 
   /** Header with date and Sync, all-day chips, then the day's events with a now line. */
@@ -104,7 +117,8 @@ export default class DayCalendar extends View {
     upcoming.forEach((e, i) => { if (i === nowAt) list.push(nowLine()); list.push(this.row(t, e, now)); });
     if (nowAt < 0) list.push(nowLine());
     const updated = d?.fetched_at ? hm(new Date(d.fetched_at)) : null;
-    const message = this.missing ? "Helper not found: run ~/.local/share/herdr-calendar/build.sh"
+    const message = this.unsupported ? "The Calendar panel reads the macOS calendar, so it's empty here. Hide it with its tab-bar button."
+      : this.missing ? "Helper not found: run ~/.local/share/herdr-calendar/build.sh"
       : d?.error === "denied" ? "Calendar access is off. Allow “Herdr Calendar” in System Settings › Privacy & Security › Calendars, then Sync."
       : !d ? "Loading…" : null;
 

@@ -1,6 +1,6 @@
 # herdr-kit
 
-My Herdr desktop app setup, for any Mac.
+My Herdr desktop app setup, for any Mac, and for Windows through WSL.
 
 ![Herdr with the kit installed](docs/screenshot.png)
 
@@ -27,6 +27,17 @@ My Herdr desktop app setup, for any Mac.
 - `gh`, logged in, for the Pull requests panel and the GitHub banners.
 - Xcode command-line tools (`xcode-select --install`), to build the calendar and GitHub banner helpers.
 - `python3`, only for `--with-resume`.
+
+## Windows (WSL)
+
+Run the same installer from inside your WSL distro. It finds the Windows Herdr app and installs the layout, theme and mods into its home (`C:\Users\<you>\.config\herdr-app`). The Claude side (status line, `tasks`, the `herdr` skill) goes into your WSL home, where Claude runs.
+
+- **Herdr must run in WSL.** In Herdr, open Settings › Machines › This computer, pick your distro, and Restart. Mods then run `git` and `gh` in the distro, and read your Linux home.
+- **Prerequisites** come from apt: `sudo apt install jq nodejs gh git rsync` (Node 20 or newer).
+- **Keys:** `ctrl-shift-g` toggles the right column, and `alt-shift-o` opens the focused folder in Explorer (Herdr already uses `ctrl-shift-o` on Windows).
+- **GitHub banners** are Windows notifications (from Windows PowerShell); clicking one opens the PR. Agent alerts stay as Herdr's in-app notes.
+- **The Calendar panel is macOS only.** It shows a note on Windows; hide it with its tab-bar button.
+- **`--with-resume`** writes its line to `~/.bashrc` when your shell is bash.
 
 ## Install
 
