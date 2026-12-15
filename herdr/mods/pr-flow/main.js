@@ -2,7 +2,7 @@
 // in the same panel. It only reads: nothing here writes to GitHub or sends to an agent.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, TextView, v_virtual_list, TextareaState, Textarea } from "gpui-base";
-import { agents, panes, spaces, focused, exec, run, theme, props, settings, shared, setShared, nextCommand, readTextFile, watchFolder, home, window as appWindow } from "herdr";
+import { agents, panes, spaces, focused, exec, run, theme, props, settings, shared, setShared, nextCommand, readTextFile, watchFolder, home, layoutOptions, window as appWindow } from "herdr";
 import { MERGE_METHODS, SUBMODULES_SCRIPT, createGh, parseRemote, parseSubmodules, parseWorktrees, runIdFromUrl } from "./gh.js";
 import { createTracker } from "./tracker.js";
 import { translator, relative, effectiveLang } from "./i18n.js";
@@ -157,8 +157,10 @@ export default class PrFlow extends View {
         if (!changed.length) await cx.sleep(5000);
       }
     });
-    this.tick(cx);
-    cx.timer.every(TICK_MS, (cx) => this.tick(cx));
+    // Switched off in Settings (feature_pull_requests): no git or GitHub checks in the background.
+    const on = () => layoutOptions()?.feature_pull_requests !== false;
+    if (on()) this.tick(cx);
+    cx.timer.every(TICK_MS, (cx) => { if (on()) this.tick(cx); });
     cx.timer.every(60_000, (cx) => cx.notify()); // "5분 전" moves on
     cx.spawn(async (cx) => {
       this.ghReady = await this.gh.authOk().catch(() => false);
@@ -182,7 +184,7 @@ export default class PrFlow extends View {
     else if (name === "back") this.back(cx);
     else if (name === "agent") this.goToAgent(card);
     else if (name === "github" && card) openExternal(card.url);
-    else if (name === "refresh") this.refreshNow(cx);
+    else if (name === "refresh") { if (layoutOptions()?.feature_pull_requests !== false) this.refreshNow(cx); }
     else if (name.startsWith("lang-")) setShared(LANG_KEY, name.slice(5));
     else if (name === "first-run" && card?.flow) { const r = flowRows(card, this.t, Date.now())[0]; if (r) this.toggleRun(card, r.id, cx); }
     else if (name === "last-run" && card?.flow) { const r = flowRows(card, this.t, Date.now()).at(-1); if (r) this.toggleRun(card, r.id, cx); }

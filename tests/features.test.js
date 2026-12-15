@@ -69,7 +69,7 @@ test("switchChanges on deselect and reselect", () => {
 });
 
 test("agent banners switched off when not chosen", () => {
-  assert.deepEqual(switchChanges(null, ["inbox"]), { feature_agent_banners: false });
+  assert.deepEqual(switchChanges(null, ["inbox", "pull-requests", "meeting-alerts"]), { feature_agent_banners: false });
   assert.deepEqual(switchChanges(["inbox"], ["inbox"]), {});
   assert.deepEqual(switchChanges(["agent-banners"], []), { feature_agent_banners: false });
 });
@@ -77,25 +77,25 @@ test("agent banners switched off when not chosen", () => {
 test("CLI resolve prints key=value lines; bad flag exits 2", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "features-"));
   const none = path.join(dir, "none");
-  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", none, "--manifest", none, "--only", "inbox"], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", none, "--manifest", none, "--only", "inbox"], { encoding: "utf8", env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "features-home-")) } });
   assert.equal(r.status, 0, r.stderr);
   const kv = Object.fromEntries(r.stdout.trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
   assert.equal(kv.selected, "inbox");
   assert.equal(kv.previous, "");
   assert.equal(kv.units, "inbox");
-  assert.deepEqual(JSON.parse(kv.switches), { feature_agent_banners: false });
+  assert.deepEqual(JSON.parse(kv.switches), { feature_pull_requests: false, feature_meeting_alerts: false, feature_agent_banners: false });
   const remembered = path.join(dir, "features");
   fs.writeFileSync(remembered, "inbox\ntasks\n");
-  const r2 = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", none, "--only", "tasks"], { encoding: "utf8" });
+  const r2 = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", none, "--only", "tasks"], { encoding: "utf8", env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "features-home-")) } });
   assert.match(r2.stdout, /^previous=inbox tasks$/m);
   assert.match(r2.stdout, /^prune=inbox$/m);
-  const bad = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", none, "--manifest", none, "--only", "bogus"], { encoding: "utf8" });
+  const bad = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", none, "--manifest", none, "--only", "bogus"], { encoding: "utf8", env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "features-home-")) } });
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /inbox/);
 });
 
 test("CLI list prints one line per feature with availability", () => {
-  const r = spawnSync(process.execPath, [CLI, "list", "--platform", "wsl"], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [CLI, "list", "--platform", "wsl"], { encoding: "utf8", env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "features-home-")) } });
   const lines = r.stdout.trim().split("\n").map((l) => l.split("|"));
   assert.equal(lines.length, 7);
   const cal = lines.find((l) => l[0] === "calendar");
@@ -115,7 +115,7 @@ test("CLI: prune covers everything installed, even features deselected on an ear
   const remembered = path.join(dir, "features"), manifest = path.join(dir, "manifest.txt");
   fs.writeFileSync(remembered, "inbox\n");
   fs.writeFileSync(manifest, "/h/.config/herdr-app/mods/inbox\n/h/.config/herdr-app/mods/repo-tasks\n/h/.config/herdr-app/mods/my-tabs\n");
-  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", manifest, "--only", "none"], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", manifest, "--only", "none"], { encoding: "utf8", env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "features-home-")) } });
   assert.match(r.stdout, /^prune=inbox tasks$/m);
 });
 
@@ -124,8 +124,40 @@ test("CLI: an empty remembered file means no features, not 'no file'", () => {
   const remembered = path.join(dir, "features"), manifest = path.join(dir, "manifest.txt");
   fs.writeFileSync(remembered, "\n");
   fs.writeFileSync(manifest, "/h/.config/herdr-app/mods/repo-tasks\n");
-  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", manifest], { encoding: "utf8" });
+  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", manifest], { encoding: "utf8", env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "features-home-")) } });
   assert.match(r.stdout, /^selected=$/m);
   assert.match(r.stdout, /^previous=$/m);
   assert.match(r.stdout, /^prune=tasks$/m);
+});
+
+test("headless features (no block to grey out) are switched off whenever they end up unselected", () => {
+  assert.deepEqual(switchChanges(null, ["tasks"]), { feature_pull_requests: false, feature_meeting_alerts: false, feature_agent_banners: false });
+  assert.deepEqual(switchChanges(["pull-requests", "tasks"], ["tasks"]), { feature_pull_requests: false });
+  assert.deepEqual(switchChanges(["tasks"], ["tasks"]), {});
+});
+
+test("inferFromManifest also reads the Tasks block and the resume merges", () => {
+  assert.deepEqual(inferFromManifest(["/h/.config/herdr-app/mods/inbox"], { tasksBlock: true, resumeMerge: true }), ["inbox", "tasks", "resume"]);
+  assert.deepEqual(inferFromManifest([], { tasksBlock: true }), ["tasks"]);
+  assert.equal(inferFromManifest([], {}), null);
+});
+
+test("CLI: agent banners aren't reported as left over while pull requests still need the notify helper", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "features-"));
+  const remembered = path.join(dir, "features"), manifest = path.join(dir, "manifest.txt");
+  fs.writeFileSync(remembered, "pull-requests\n");
+  fs.writeFileSync(manifest, "/h/.config/herdr-app/mods/pr-flow\n/h/.local/share/herdr-notify\n");
+  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", manifest], { encoding: "utf8", env: { ...process.env, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "features-home-")) } });
+  assert.match(r.stdout, /^prune=$/m);
+});
+
+test("CLI: a Tasks block or resume merge in an empty-manifest home counts as installed", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "features-home-"));
+  fs.mkdirSync(path.join(home, ".claude"));
+  fs.writeFileSync(path.join(home, ".claude/CLAUDE.md"), "<!-- herdr-kit:tasks:start -->\nx\n<!-- herdr-kit:tasks:end -->\n");
+  fs.writeFileSync(path.join(home, ".zshrc"), "# >>> herdr-kit resume\nsource x\n# <<< herdr-kit resume\n");
+  const none = path.join(home, "none");
+  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", none, "--manifest", none], { encoding: "utf8", env: { ...process.env, HOME: home } });
+  assert.match(r.stdout, /^previous=tasks resume$/m);
+  assert.match(r.stdout, /^selected=tasks resume$/m);
 });

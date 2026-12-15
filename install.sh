@@ -94,10 +94,11 @@ else report warn "herdr-app not found" "mod checks and the layout switch are ski
 if [ "$PLATFORM" = macos ]; then need git "xcode-select --install (person)"; else need git "$(pkg git)"; fi
 need jq "$(pkg jq)"
 need rsync "$(pkg rsync)"
-if command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ]; then report ok "node $(node -v)"
+NODE_OK=0
+if command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ]; then report ok "node $(node -v)"; NODE_OK=1
 elif [ "$PLATFORM" = macos ]; then report FAIL "Node.js 20+ not found" "brew install node (or nvm install 22)"
 else report FAIL "Node.js 20+ not found" "$(pkg nodejs) (or nvm install 22)"; fi
-[ "$fails" -eq 0 ] || die "$fails required item(s) missing (run ./install.sh --check for the full list)"
+[ "$fails" -eq 0 ] || [ "$CHECK" = 1 ] || die "$fails required item(s) missing (run ./install.sh --check for the full list)"
 
 # ── features ─────────────────────────────────────────────────────────────────
 # Runs lib/features.mjs resolve with $FEATURE_ARGS plus "$@", and reads its key=value lines.
@@ -114,10 +115,12 @@ resolve_features() {
 }
 # True when the selection installs unit $1 (see units() in lib/features.mjs).
 has() { case " $UNITS " in *" $1 "*) return 0 ;; esac; return 1; }
-resolve_features
+# Without Node the selection can't be worked out; --check still reports everything else.
+SELECTED="" PREVIOUS="" UNITS="" UNAVAILABLE="" PRUNE_IDS="" SWITCHES="{}"
+if [ "$NODE_OK" = 1 ]; then resolve_features; fi
 
 # The checklist: only in a terminal, and only when --only/--skip didn't already decide.
-if [ "$CHECK" = 0 ] && [ "$CHOSEN" = 0 ] && [ -t 0 ] && [ -t 1 ]; then
+if [ "$NODE_OK" = 1 ] && [ "$CHECK" = 0 ] && [ "$CHOSEN" = 0 ] && [ -t 0 ] && [ -t 1 ]; then
   ids=() labels=() descs=() images=() avail=() reasons=() picked=()
   while IFS='|' read -r id label desc image ok reason _; do
     ids+=("$id"); labels+=("$label"); descs+=("$desc"); images+=("$image"); avail+=("$ok"); reasons+=("$reason")
@@ -143,7 +146,7 @@ if [ "$CHECK" = 0 ] && [ "$CHOSEN" = 0 ] && [ -t 0 ] && [ -t 1 ]; then
   FEATURE_ARGS=(--only "${only:-none}")
   resolve_features
 fi
-[ "$CHECK" = 1 ] && echo "Features: ${SELECTED:-none}"
+if [ "$CHECK" = 1 ]; then if [ "$NODE_OK" = 1 ]; then echo "Features: ${SELECTED:-none}"; else echo "Features: (worked out once Node.js 20+ is installed)"; fi; fi
 if [ -n "${UNAVAILABLE:-}" ]; then
   IFS=';' read -ra un <<< "$UNAVAILABLE"
   for u in "${un[@]}"; do report warn "${u%%:*} isn't available here" "${u#*:}"; done
@@ -179,7 +182,9 @@ srcs=() dsts=()
 # Queues kit file $1 to be installed at $2.
 add() { srcs+=("$KIT/$1"); dsts+=("$2"); }
 # The install unit (lib/features.mjs units()) a mod belongs to; empty for core mods.
-mod_unit() { case $1 in inbox) echo inbox ;; meeting-alert) echo meeting-alert ;; day-calendar) echo calendar-panel ;; repo-tasks) echo tasks ;; pr-flow|gh-banners) echo pull-requests ;; esac; }
+# gh-banners and meeting-alert are core: their layout blocks are always shown (0 px), so their mods
+# must exist; they stay idle while their feature's switch is off or the platform can't run them.
+mod_unit() { case $1 in inbox) echo inbox ;; day-calendar) echo calendar-panel ;; repo-tasks) echo tasks ;; pr-flow) echo pull-requests ;; esac; }
 add herdr/layouts/main-md.json "$HERDR/layouts/main-md.json"
 add herdr/themes/luc.json "$HERDR/themes/luc.json"
 for m in "$KIT"/herdr/mods/*/; do
@@ -309,10 +314,10 @@ node "$KIT/lib/merge.mjs" install "${merge[@]}"
 feature_paths() {
   case $1 in
     inbox) echo "$HERDR/mods/inbox"; echo "$INBOX" ;;
-    meeting-alerts) echo "$HERDR/mods/meeting-alert"; echo "$ALERT" ;;
+    meeting-alerts) echo "$ALERT"; has calendar-helper || echo "$CAL" ;;
     calendar) echo "$HERDR/mods/day-calendar"; has calendar-helper || echo "$CAL" ;;
     tasks) echo "$HERDR/mods/repo-tasks"; echo "$BIN/tasks"; echo "$TASKS_DIR" ;;
-    pull-requests) echo "$HERDR/mods/pr-flow"; echo "$HERDR/mods/gh-banners"; has notify || echo "$NOTIFY" ;;
+    pull-requests) echo "$HERDR/mods/pr-flow"; has notify || echo "$NOTIFY" ;;
     agent-banners) has notify || echo "$NOTIFY" ;;
     resume) echo "$HERDR/claude-resume.zsh"; echo "$SHARE/herdr-app-session-label.py" ;;
   esac
@@ -324,10 +329,10 @@ elif [ -n "${PRUNE_IDS:-}" ]; then
     while IFS= read -r p; do
       [ -n "$p" ] && [ -e "$p" ] || continue
       if ! ours "$p"; then echo "note: kept $p (herdr-kit didn't install it)"; continue; fi
-      # Keep the person's config.json (Inbox, meeting alerts).
+      # Keep the person's config.json (Inbox, meeting alerts); the folder stays the kit's, so a later
+      # install can fill it again.
       if [ -f "$p/config.json" ]; then find "$p" -mindepth 1 -maxdepth 1 ! -name config.json -exec rm -rf -- {} +
-      else rm -rf -- "$p"; fi
-      grep -vxF "$p" "$MANIFEST" > "$MANIFEST.tmp" || true; mv "$MANIFEST.tmp" "$MANIFEST"
+      else rm -rf -- "$p"; grep -vxF "$p" "$MANIFEST" > "$MANIFEST.tmp" || true; mv "$MANIFEST.tmp" "$MANIFEST"; fi
       echo "removed $p"
     done < <(feature_paths "$f" | sort -u)
   done
