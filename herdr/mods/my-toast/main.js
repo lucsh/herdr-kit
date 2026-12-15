@@ -6,7 +6,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, exec, home, readTextFile, window } from "herdr";
+import { props, closeOverlay, run, theme, exec, home, readTextFile, window, layoutOptions } from "herdr";
 import { route } from "./route.js";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
@@ -17,7 +17,8 @@ export default class Toast extends View {
   init(_props, cx) {
     const p = props() ?? {};
     // Banners come from HerdrNotify.app, so only on macOS; elsewhere agent alerts stay in-app.
-    this.pending = p.action?.name === "agent.focus" && window()?.platform === "macos";
+    // Agent banners switched off in Settings (feature_agent_banners): the alert stays in-app.
+    this.pending = p.action?.name === "agent.focus" && window()?.platform === "macos" && layoutOptions()?.feature_agent_banners !== false;
     if (!this.pending) return;
     cx.spawn(async (cx) => {
       const notifyRaw = await readTextFile(`${home()}/.cache/herdr-github/notify.json`).catch(() => null);

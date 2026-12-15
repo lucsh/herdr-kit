@@ -7,7 +7,7 @@
 // you press Enter in Slack and the message carries no "Sent using Claude".
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
-import { exec, readTextFile, watchFolder, theme, home, checking, notify } from "herdr";
+import { exec, readTextFile, watchFolder, theme, home, checking, notify, layoutOptions } from "herdr";
 
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -33,8 +33,10 @@ export default class Inbox extends View {
     this.data = null; this.raw = null; this.tab = "slack"; this.running = false; this.failed = null;
     this.drafts = {}; this.draftsRaw = null; this.areas = {}; this.shownText = {}; this.busy = {};
     if (checking()) return;
-    this.fetch(cx, 270);
-    cx.timer.every(60000, cx => { this.fetch(cx, 270); cx.notify(); });
+    // Switched off in Settings (feature_inbox): no background fetches; Refresh still works.
+    const on = () => layoutOptions()?.feature_inbox !== false;
+    if (on()) this.fetch(cx, 270);
+    cx.timer.every(60000, cx => { if (on()) this.fetch(cx, 270); cx.notify(); });
     cx.spawn(async cx => {
       await exec("mkdir", ["-p", this.dir]).catch(() => null);
       for (;;) {

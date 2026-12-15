@@ -3,7 +3,7 @@
 // Windows: a toast, see wintoast.js), and writes the "Waiting on you" list the Pull requests panel shows.
 // Draws nothing; main-md mounts it in a 0 px block beside the status bar so it always runs.
 import { View, div } from "gpui-kit";
-import { exec, readTextFile, writeTextFile, home, checking, nextCommand, window } from "herdr";
+import { exec, readTextFile, writeTextFile, home, checking, nextCommand, window, layoutOptions } from "herdr";
 import { QUERY_REVIEWS_MERGED, QUERY_MINE, parsePoll, diff, banners, todo } from "./watch.js";
 import { claimAndPost } from "./claim.js";
 import { toastArgs } from "./wintoast.js";
@@ -28,15 +28,20 @@ export default class GhBanners extends View {
     this.busy = false;
     cx.spawn(async () => {
       await exec("mkdir", ["-p", this.dir]).catch(() => null);
-      await this.poll();
+      if (this.on()) await this.poll();
     });
-    cx.timer.every(POLL_MS, () => { cx.spawn(() => this.poll()); });
+    cx.timer.every(POLL_MS, () => { if (this.on()) cx.spawn(() => this.poll()); });
     cx.spawn(async () => {
       for (;;) if ((await nextCommand()) === "refresh") await this.poll();
     });
   }
 
   /** One round: fetch, diff against the saved state, post what's new, write the to-do list. */
+  /** False while Pull requests and GitHub banners are switched off in Settings: no polls. */
+  on() {
+    return layoutOptions()?.feature_pull_requests !== false;
+  }
+
   async poll() {
     if (this.busy) return;
     this.busy = true;
