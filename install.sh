@@ -1,6 +1,7 @@
 #!/bin/bash
 # Installs herdr-kit: the main-md Herdr layout and its mods, the luc theme, the Claude status line
-# bridge, the per-repo Tasks panel and `tasks` CLI. Safe to rerun: it updates what it installed.
+# bridge, the per-repo Tasks panel and `tasks` CLI, the Slack/Jira Inbox and meeting alerts.
+# Safe to rerun: it updates what it installed.
 set -euo pipefail
 
 KIT=$(cd "$(dirname "$0")" && pwd)
@@ -10,6 +11,8 @@ SHARE=$HOME/.local/share/herdr-kit
 TASKS_DIR=$HOME/.local/share/herdr-tasks
 CAL=$HOME/.local/share/herdr-calendar
 NOTIFY=$HOME/.local/share/herdr-notify
+INBOX=$HOME/.local/share/herdr-inbox
+ALERT=$HOME/.local/share/herdr-meeting-alert
 BIN=$HOME/.local/bin
 MANIFEST=$SHARE/manifest.txt
 RESUME=0 FORCE=0 CHECK=0
@@ -70,7 +73,9 @@ if ! command -v gh >/dev/null; then report warn "gh not found" "brew install gh,
 elif gh auth status >/dev/null 2>&1; then report ok "gh signed in"
 else report warn "gh not signed in" "gh auth login (person); needed by the Pull requests panel and GitHub banners"; fi
 if command -v swiftc >/dev/null; then report ok "swiftc"
-else report warn "swiftc not found" "xcode-select --install (person); needed to build the Calendar and GitHub banner helpers"; fi
+else report warn "swiftc not found" "xcode-select --install (person); needed to build the Calendar, GitHub banner and meeting alert helpers"; fi
+if command -v claude >/dev/null; then report ok "claude"
+else report warn "claude (Claude Code) not found" "install Claude Code and sign in (person); the Inbox panel reads Slack and Jira through its claude.ai connectors"; fi
 if [ "$RESUME" = 1 ]; then need python3 "xcode-select --install (person)"; fi
 case ":$PATH:" in *":$BIN:"*) report ok "$BIN on PATH" ;; *) report warn "$BIN not on PATH" "add it to ~/.zshrc so agents can run tasks" ;; esac
 if [ -f "$HOME/.claude/settings.json" ] && jq -e '.statusLine' "$HOME/.claude/settings.json" >/dev/null 2>&1 \
@@ -91,6 +96,8 @@ add claude/statusline.sh "$SHARE/statusline.sh"
 add claude/skills/herdr "$HOME/.claude/skills/herdr"
 add calendar "$CAL"
 add notify "$NOTIFY"
+add inbox "$INBOX"
+add meeting-alert "$ALERT"
 if [ "$RESUME" = 1 ]; then
   add herdr/claude-resume.zsh "$HERDR/claude-resume.zsh"
   add claude/herdr-app-session-label.py "$SHARE/herdr-app-session-label.py"
@@ -99,7 +106,7 @@ fi
 # True when the manifest says a previous run installed $1.
 ours() { [ -f "$MANIFEST" ] && grep -qxF "$1" "$MANIFEST"; }
 # True when $1 and $2 have the same contents (ignoring Herdr's generated files).
-same() { diff -rq -x gpui-kit.d.ts -x jsconfig.json -x HerdrCalendar.app -x HerdrNotify.app -x .built-source.sha "$1" "$2" >/dev/null 2>&1; }
+same() { diff -rq -x gpui-kit.d.ts -x jsconfig.json -x HerdrCalendar.app -x HerdrNotify.app -x HerdrMeetingAlert.app -x .built-source.sha -x config.json "$1" "$2" >/dev/null 2>&1; }
 
 clashes=()
 for i in "${!dsts[@]}"; do
@@ -134,14 +141,16 @@ for i in "${!dsts[@]}"; do
   s=${srcs[$i]} d=${dsts[$i]}
   mkdir -p "$(dirname "$d")"
   existed=0; [ -e "$d" ] && existed=1
-  if [ -d "$s" ]; then rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json --exclude HerdrCalendar.app --exclude HerdrNotify.app --exclude .built-source.sha "$s/" "$d/"
+  # config.json is the person's (Inbox, meeting alerts): never replaced or deleted.
+  if [ -d "$s" ]; then rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json --exclude HerdrCalendar.app --exclude HerdrNotify.app --exclude HerdrMeetingAlert.app --exclude .built-source.sha --exclude config.json "$s/" "$d/"
   else cp "$s" "$d"; fi
   # Only what this kit created (or --force replaced) is ours to remove later; an identical file
   # that was already there stays the person's.
   [ "$existed" = 0 ] && ! ours "$d" && echo "$d" >> "$MANIFEST"
 done
 mkdir -p "$HOME/.cache/herdr-claude"
-chmod +x "$BIN/tasks" "$SHARE/statusline.sh" "$CAL/build.sh" "$NOTIFY/build.sh"
+chmod +x "$BIN/tasks" "$SHARE/statusline.sh" "$CAL/build.sh" "$NOTIFY/build.sh" "$ALERT/build.sh"
+for d in "$INBOX" "$ALERT"; do [ -f "$d/config.json" ] || cp "$d/config.example.json" "$d/config.json"; done
 
 # ── calendar helper (its own app, so it gets its own Calendars permission) ───
 # Built only when missing or its source changed: each build is a new signature, and macOS asks again.
@@ -163,6 +172,15 @@ if command -v swiftc >/dev/null; then
     sh "$NOTIFY/build.sh" >/dev/null && echo "$want" > "$NOTIFY/.built-source.sha"
     open -n -g -a "$NOTIFY/HerdrNotify.app" --args --test
     echo "note: allow notifications from \"Herdr Notify\" (alert style Banners) when macOS asks"
+  fi
+fi
+
+# ── meeting alert helper (needs no permissions, so rebuilding asks nothing) ──
+if command -v swiftc >/dev/null; then
+  want=$(cat "$ALERT/src/main.swift" "$ALERT/src/Info.plist" | shasum | cut -c1-40)
+  if [ ! -d "$ALERT/HerdrMeetingAlert.app" ] || [ "$(cat "$ALERT/.built-source.sha" 2>/dev/null)" != "$want" ]; then
+    echo "Building the meeting alert helper"
+    sh "$ALERT/build.sh" >/dev/null && echo "$want" > "$ALERT/.built-source.sha"
   fi
 fi
 

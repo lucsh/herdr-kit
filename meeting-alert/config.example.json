@@ -1,0 +1,17 @@
+{
+  "calendars": [],
+  "leadSeconds": 60,
+  "requireLink": true,
+  "sound": "Submarine",
+  "openWith": {
+    "meet.google.com": "Google Chrome",
+    "zoom.us": "zoom.us",
+    "teams.microsoft.com": "Google Chrome",
+    "teams.live.com": "Google Chrome",
+    "meet.jit.si": "Google Chrome",
+    "slack.com": "Slack",
+    "workplace.com": "default",
+    "tuple.app": "default",
+    "riverside.fm": "default"
+  }
+}

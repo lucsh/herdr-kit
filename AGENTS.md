@@ -9,7 +9,7 @@ You are installing this kit on a Mac for the person at it. `README.md` says what
 2. **Check.** Run `./install.sh --check` (plus `--with-resume` if chosen). It changes nothing. Every line that isn't `ok` ends with its fix after `->`.
    - `FAIL` under Prerequisites: fix it. Run `brew install …` fixes yourself after telling the person; hand `(person)` fixes to them.
    - `FAIL` under "Would block the install": a mod, layout or file of the same name exists that the kit didn't install. Show the person the path. Rerun with `--force` (it backs the old one up as `*.bak-herdr-kit-*` and replaces it) only after they agree.
-   - `warn`: the install works without it, minus one feature. Tell the person which, and fix it if they want. `gh` not signed in costs the Pull requests panel, its "Waiting on you" list and the GitHub banners. No `swiftc` costs the Calendar panel, the GitHub banners and the agent banners (agent alerts then stay in-app).
+   - `warn`: the install works without it, minus one feature. Tell the person which, and fix it if they want. `gh` not signed in costs the Pull requests panel, its "Waiting on you" list and the GitHub banners. No `swiftc` costs the Calendar panel, the GitHub banners, the agent banners (agent alerts then stay in-app) and the meeting alerts. No `claude` costs the Inbox panel.
 
    Done when the check prints `Ready to install.` (with `--force` agreed for any remaining "would block" lines).
 
@@ -23,11 +23,15 @@ You are installing this kit on a Mac for the person at it. `README.md` says what
    - Agent banners: pick a live agent's terminal id from `herdr-app ls`, then `open -n -g -a ~/.local/share/herdr-notify/HerdrNotify.app --args --title "Agent check" --body "click me" --do agent.focus --do-args '{"terminal":"<id>"}'`. Ask the person to click the banner: Herdr comes forward on that agent.
    - With Herdr open, within a minute `jq '{error, fetched_at}' ~/.cache/herdr-github/todo.json` shows `"error": null` and a recent time. An `HTTP 502` error clears on the next check. Any other error, such as a login one, needs `gh auth login`.
    - If the installer set the Claude status line (it printed no status-line note), a new Claude session in a Herdr terminal creates `~/.cache/herdr-claude/<terminal id>.json` within a few seconds.
+   - Meeting alerts: `~/.local/share/herdr-meeting-alert/HerdrMeetingAlert.app/Contents/MacOS/HerdrMeetingAlert --test --silent --autoclose 3` shows a card for 3 seconds and exits 0. For the full preview with the ring, the person runs it without `--silent --autoclose 3`, ideally over a full-screen app.
+   - Inbox: `node ~/.local/share/herdr-inbox/fetch.mjs && jq '{errors, configured}' ~/.cache/herdr-inbox/inbox.json` shows `"errors": []` and `slackId`/`jira` true. A connector error means the person signs in to Slack or Atlassian under claude.ai › Settings › Connectors.
 
 5. **Report.** Tell the person what was installed, which `warn` items limit a feature, and what's left for them:
    - any permission prompts still unanswered, including Herdr Notify's;
    - GitHub banners only arrive while Herdr is open;
    - `gh auth login`, if it was skipped;
+   - the two settings files they may want to edit: `~/.local/share/herdr-meeting-alert/config.json` (which `calendars` to alert on, lead time, sound, the app per call service) and `~/.local/share/herdr-inbox/config.json` (`alertChannels` to follow, `voiceFile` for drafts in their own style);
+   - that another meeting app with full-screen alerts will ring too until they turn its alert off;
    - restarting Claude and Codex sessions that were already running, so they read the new Tasks block in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`.
 
 ## Rules

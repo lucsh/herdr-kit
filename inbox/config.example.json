@@ -1,0 +1,9 @@
+{
+  "slackId": "",
+  "name": "",
+  "voiceFile": "",
+  "alertChannels": [],
+  "jiraSite": "",
+  "jql": "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC",
+  "jiraMax": 15
+}

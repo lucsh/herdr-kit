@@ -142,15 +142,16 @@ export default class Tabs extends View {
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
         }).child(svg(icon).size(14)).child(label);
     };
-    // The right column holds Calendar above Tasks; each button shows or hides its half,
-    // and the column itself goes when both are hidden.
-    const sideButton = (id, otherId, label, icon) => {
-      const node = find(root, id), other = find(root, otherId), on = !right.hidden && node && !node.hidden;
+    // The right column holds Calendar, Inbox and Tasks; each button shows or hides its block,
+    // and the column itself goes when all are hidden.
+    const sideButton = (id, label, icon) => {
+      const node = find(root, id), on = !right.hidden && node && !node.hidden;
+      const othersHidden = ["calendar", "inbox", "tasks"].filter(o => o !== id).every(o => { const n = find(root, o); return !n || n.hidden; });
       return h_flex().id(`side-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
         .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
         .on_click(() => {
-          if (on) { run("layout.hide", { id }); if (!other || other.hidden) run("layout.hide", { id: "right" }); }
+          if (on) { run("layout.hide", { id }); if (othersHidden) run("layout.hide", { id: "right" }); }
           else { run("layout.show", { id }); run("layout.show", { id: "right" }); }
         }).child(svg(icon).size(14)).child(label);
     };
@@ -164,8 +165,9 @@ export default class Tabs extends View {
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .when(enabled.includes("pr-flow"), el => el.child(panelButton("pr-flow", "Pull requests", "mods/pr-flow/merge.svg")))
-      .when(Boolean(right), el => el.child(sideButton("calendar", "tasks", "Calendar", "mods/workspace-chrome/clock.svg"))
-        .child(sideButton("tasks", "calendar", "Tasks", "mods/workspace-chrome/circle-check.svg")))
+      .when(Boolean(right), el => el.child(sideButton("calendar", "Calendar", "mods/workspace-chrome/clock.svg"))
+        .when(Boolean(find(root, "inbox")), el => el.child(sideButton("inbox", "Inbox", "mods/inbox/inbox.svg")))
+        .child(sideButton("tasks", "Tasks", "mods/workspace-chrome/circle-check.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/my-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/my-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/my-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
