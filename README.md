@@ -11,7 +11,7 @@ My Herdr desktop app setup, for any Mac.
 - **Files panel.** It has a search box. Code opens in a syntax-highlighted pane and markdown opens in a preview pane.
 - **Tasks panel.** Each repo gets one to-do list, shared by all of its worktrees. Outside a repo it shows a global list; inside one, the header switches between the repo's list and the global one. Agents add to the same list with `tasks add "[<branch>] <text>"`. The `tasks` command is zamarrowski/herdr-tasks' CLI, pinned in `kit.env`.
 - **Status bar.** It shows the focused Claude session's model, effort, context, 5-hour and weekly usage, cost, run time and account. It also shows the folder, the branch with its count of changed files, and the lines added and removed. `cmd-shift-o` opens the focused folder in Finder.
-- **Working agents** show a braille spinner.
+- **Agents sidebar.** Each agent gets two lines: its name, how long it has been working, and its status; then its space or folder with the git branch, and the model ("Opus 5.5") or program. The name is the pane's name when you give it one (hover a row and press Rename, or `pane.rename`), else the agent's own title. The timer counts while the agent works, keeps counting through an approval prompt, and shows "took 23m" once it finishes. Working agents show a braille spinner. Settings › Look has **Agent rows** (One line, Two lines, Custom) and **Agent working time**; see [Custom agent rows](#custom-agent-rows).
 - **Agent banners.** When an agent needs you, or finishes while you're looking elsewhere, you get a macOS banner from `HerdrNotify.app` instead of Herdr's in-app note. Clicking it brings Herdr forward on that agent. Until Herdr Notify is allowed to post, these alerts stay in-app. Other in-app notes are unchanged.
 - **Pull requests panel.** It's a tab next to Files and Changes, with two lists. **Waiting on you** shows what needs you now: PRs that ask you for a review by name, your PRs whose CI finished failing, and your PRs that are ready to merge. Each one leaves the list once it's dealt with. **Agents** lists the PRs your agents opened. Click a PR in either list to see its CI, logs and comments. It's based on jjangsky/herdr-pr-flow 0.6.0 (MIT), and no longer follows its releases.
 - **GitHub banners.** A macOS banner, from a small helper app called `HerdrNotify.app`, fires when someone asks you for a review by name, when CI finishes failing on one of your PRs, when one of your PRs becomes ready to merge, and when one is merged. Click a banner to open the PR. Herdr checks GitHub once a minute while it's open. After a gap (lid closed, Herdr quit) or a burst of more than 3 events, you get one summary banner instead.
@@ -24,7 +24,7 @@ My Herdr desktop app setup, for any Mac.
 
 ## Requirements
 
-- The Herdr desktop app, opened at least once.
+- The Herdr desktop app 0.1.19 or newer (built against 0.1.21), opened at least once.
 - `git`, `jq`, `rsync`, and Node.js 20 or newer.
 - `gh`, logged in, for the Pull requests panel and the GitHub banners.
 - Xcode command-line tools (`xcode-select --install`), to build the calendar, GitHub banner and meeting alert helpers.
@@ -77,6 +77,19 @@ Every file it edits is backed up first as `<file>.bak-herdr-kit-<time>`.
 | Inbox data, reply drafts, your detected Slack user and Jira site | `~/.cache/herdr-inbox/` (`inbox.json`, `drafts.json`, `me.json`) |
 | Meetings already alerted | `~/.cache/herdr-calendar/alerted/` |
 
+## Custom agent rows
+
+Pick **Custom** under Settings › Look › Agent rows, and write `~/.config/herdr-app/agents-sidebar.json` (the kit never creates or changes it):
+
+```json
+{ "rows": [
+    ["name", "|", "timer", "status"],
+    ["folder", "branch", "|", "model"]
+] }
+```
+
+Each row is a list of fields; `|` marks where the right-aligned part starts. Fields: `name`, `title` (the automatic name, even when renamed), `tab`, `space`, `folder`, `branch`, `program`, `model`, `effort`, `machine`, `timer`, `status`, `since` (time since the last status change). Empty fields disappear; under a space header `space` is left out. If the file is missing or invalid, the list uses Two lines and says why at the top.
+
 ## Uninstall
 
 ```sh
@@ -87,7 +100,7 @@ This removes only what the installer created (files that were already there, eve
 
 ## Caveats
 
-- The `my-*` mods and `files-md` are copies of Herdr 0.1.16's built-in mods (`agents`, `tabs`, `pane`, `workspace-status`, `toast`, `files`). Herdr updates won't reach them. The installer warns when the Herdr version differs, and runs `herdr-app check` on every mod.
+- The `my-*` mods and `files-md` are copies of Herdr's built-in mods: `my-agents` of 0.1.21's `agents`, the others (`tabs`, `pane`, `workspace-status`, `toast`, `files`) of 0.1.16's. Herdr updates won't reach them. The installer warns when the Herdr version differs, and runs `herdr-app check` on every mod.
 - The calendar helper is ad-hoc signed, so every rebuild (when its source changes) makes macOS ask for Calendars and Automation access again. If Sync says nothing changed, check System Settings › Privacy & Security › Automation › Herdr Calendar › Calendar.
 - The GitHub banner helper is ad-hoc signed too, so every rebuild makes macOS ask to allow its notifications again. If banners stop, check System Settings › Notifications › Herdr Notify.
 - GitHub banners only fire while Herdr is open. Events from while it was closed or asleep arrive as one summary banner when it next checks.

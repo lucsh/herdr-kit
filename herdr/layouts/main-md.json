@@ -271,5 +271,32 @@
   "traffic_lights": [
     12,
     16
-  ]
+  ],
+  "options": {
+    "agent_rows": {
+      "kind": "choice",
+      "label": "Agent rows",
+      "description": "What each agent in the sidebar shows. Custom reads ~/.config/herdr-app/agents-sidebar.json.",
+      "default": "two",
+      "choices": [
+        {
+          "value": "one",
+          "label": "One line"
+        },
+        {
+          "value": "two",
+          "label": "Two lines"
+        },
+        {
+          "value": "custom",
+          "label": "Custom"
+        }
+      ]
+    },
+    "agent_timer": {
+      "kind": "switch",
+      "label": "Agent working time",
+      "default": true
+    }
+  }
 }
