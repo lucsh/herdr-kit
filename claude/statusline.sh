@@ -3,6 +3,8 @@
 # Inside the Herdr app it also saves its input to ~/.cache/herdr-claude/<terminal>.json, which the
 # Herdr status bar (mods/my-status) reads.
 input=$(cat)
+# Formats epoch seconds $1 with format $2 (GNU date, else BSD date on macOS).
+at() { date -d "@$1" "$2" 2>/dev/null || date -r "$1" "$2" 2>/dev/null; }
 
 case "$HC_TERMINAL_ID" in
   ""|*[!A-Za-z0-9_-]*) ;;
@@ -23,14 +25,14 @@ p5=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
 seg=''
 [ -n "$p5" ] && seg="$(printf '%.0f' "$p5")%"
-if [ -n "$reset" ]; then t=$(date -r "${reset%.*}" +%H:%M 2>/dev/null); [ -n "$t" ] && seg="${seg:+$seg }↻$t"; fi
+if [ -n "$reset" ]; then t=$(at "${reset%.*}" +%H:%M); [ -n "$t" ] && seg="${seg:+$seg }↻$t"; fi
 [ -n "$seg" ] && out="$out | 5h $seg"
 
 p7=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
 wk=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
 seg=''
 [ -n "$p7" ] && seg="$(printf '%.0f' "$p7")%"
-if [ -n "$wk" ]; then w=$(date -r "${wk%.*}" '+%a %H:%M' 2>/dev/null); [ -n "$w" ] && seg="${seg:+$seg }↻$w"; fi
+if [ -n "$wk" ]; then w=$(at "${wk%.*}" '+%a %H:%M'); [ -n "$w" ] && seg="${seg:+$seg }↻$w"; fi
 [ -n "$seg" ] && out="$out | wk $seg"
 
 printf '%s' "$out"

@@ -7,6 +7,16 @@ import { spaces, panes, agents, focused, theme, run, window, keys, home, exec, r
 
 /** "27m", "1h 04m". */
 const duration = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
+/** Opens a folder or URL with the system's opener: Finder, Explorer (from WSL or Windows), or xdg-open. */
+function openExternal(target) {
+  const platform = window()?.platform;
+  if (platform === "macos") return exec("open", [target]).catch(() => {});
+  if (platform === "windows") {
+    return exec("sh", ["-c", 'case "$1" in /*) exec explorer.exe "$(wslpath -w "$1")";; *) exec explorer.exe "$1";; esac', "sh", target])
+      .catch(() => exec("explorer.exe", [target])).catch(() => {});
+  }
+  return exec("xdg-open", [target]).catch(() => {});
+}
 /** Reset time: "21:00" today, else "Thu 23:00". */
 const resetAt = (s, weekday) => {
   const d = new Date(s * 1000), hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -27,9 +37,9 @@ export default class WorkspaceStatus extends View {
         await this.readClaude(cx);
       }
     });
-    // "my-status.finder" in keys.json opens the focused folder in Finder.
+    // "my-status.finder" in keys.json opens the focused folder in Finder (Explorer on Windows).
     cx.spawn(async () => {
-      for (;;) { if (await nextCommand() === "finder" && this.cwd) exec("open", [this.cwd]).catch(() => {}); }
+      for (;;) { if (await nextCommand() === "finder" && this.cwd) openExternal(this.cwd); }
     });
   }
 

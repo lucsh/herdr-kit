@@ -6,7 +6,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, exec, home, readTextFile } from "herdr";
+import { props, closeOverlay, run, theme, exec, home, readTextFile, window } from "herdr";
 import { route } from "./route.js";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
@@ -16,7 +16,8 @@ export default class Toast extends View {
    *  happen (banners not allowed, helper missing) it's drawn in-app as usual. */
   init(_props, cx) {
     const p = props() ?? {};
-    this.pending = p.action?.name === "agent.focus";
+    // Banners come from HerdrNotify.app, so only on macOS; elsewhere agent alerts stay in-app.
+    this.pending = p.action?.name === "agent.focus" && window()?.platform === "macos";
     if (!this.pending) return;
     cx.spawn(async (cx) => {
       const notifyRaw = await readTextFile(`${home()}/.cache/herdr-github/notify.json`).catch(() => null);

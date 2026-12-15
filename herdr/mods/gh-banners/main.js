@@ -1,11 +1,12 @@
 // GitHub watcher: once a minute asks GitHub (through `gh`) for review requests that name you and
-// for your open and recently merged PRs, posts a macOS banner for each new event through
-// HerdrNotify.app, and writes the "Waiting on you" list the Pull requests panel shows.
+// for your open and recently merged PRs, posts a banner for each new event (macOS: HerdrNotify.app;
+// Windows: a toast, see wintoast.js), and writes the "Waiting on you" list the Pull requests panel shows.
 // Draws nothing; main-md mounts it in a 0 px block beside the status bar so it always runs.
 import { View, div } from "gpui-kit";
-import { exec, readTextFile, writeTextFile, home, checking, nextCommand } from "herdr";
+import { exec, readTextFile, writeTextFile, home, checking, nextCommand, window } from "herdr";
 import { QUERY_REVIEWS_MERGED, QUERY_MINE, parsePoll, diff, banners, todo } from "./watch.js";
 import { claimAndPost } from "./claim.js";
+import { toastArgs } from "./wintoast.js";
 
 const POLL_MS = 60_000;
 
@@ -60,7 +61,7 @@ export default class GhBanners extends View {
         prevRaw,
         nextRaw: JSON.stringify(state),
         write: (text, expected) => writeTextFile(statePath, text, expected),
-        post: (b) => exec("open", ["-n", "-g", "-a", this.app, "--args", "--title", b.title, "--body", b.body, "--url", b.url]).catch(() => null),
+        post: (b) => this.post(b),
         banners: banners(events, prev?.saved_at ?? null, now),
       });
       await this.writeTodo(todo(snap, now, prev));
@@ -69,6 +70,14 @@ export default class GhBanners extends View {
     } finally {
       this.busy = false;
     }
+  }
+
+  /** Shows one banner: a macOS banner through HerdrNotify.app, or a Windows toast. Elsewhere, none. */
+  post(b) {
+    const platform = window()?.platform;
+    if (platform === "macos") return exec("open", ["-n", "-g", "-a", this.app, "--args", "--title", b.title, "--body", b.body, "--url", b.url]).catch(() => null);
+    if (platform === "windows") return exec("powershell.exe", toastArgs(b), { timeout: 20_000 }).catch(() => null);
+    return null;
   }
 
   /** Replaces todo.json with `next`, or on a failed poll keeps its items and records the error. */

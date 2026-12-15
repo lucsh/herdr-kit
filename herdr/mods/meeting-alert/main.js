@@ -4,7 +4,7 @@
 // 5 minutes so alerts don't depend on the Calendar panel being shown. Draws nothing (0 px block).
 // Settings: ~/.local/share/herdr-meeting-alert/config.json.
 import { View, div } from "gpui-kit";
-import { exec, readTextFile, home, checking, notify } from "herdr";
+import { exec, readTextFile, home, checking, notify, window } from "herdr";
 
 const DEFAULTS = { calendars: [], leadSeconds: 60, requireLink: true, sound: "Submarine" };
 /** How long after the start a missed alert still fires (e.g. after waking from sleep). */
@@ -17,7 +17,8 @@ export default class MeetingAlert extends View {
     this.calApp = `${home()}/.local/share/herdr-calendar/HerdrCalendar.app`;
     this.file = `${home()}/.cache/herdr-calendar/today.json`;
     this.fired = new Set(); this.staleWarned = 0;
-    if (checking()) return;
+    // The alert app and the calendar helper are macOS apps; elsewhere there is nothing to run.
+    if (checking() || window()?.platform !== "macos") return;
     this.refresh(cx);
     cx.timer.every(300000, cx => this.refresh(cx));
     cx.timer.every(20000, cx => this.check(cx));
