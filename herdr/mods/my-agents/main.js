@@ -2,8 +2,10 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { clean, leadPanes, title, autoNames, displayName } from "./names.js";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { leadPanes, autoNames, displayName } from "./names.js";
+import { spanKey, track, timerText, prune, duration } from "./spans.js";
+import { resolveRows, parseCustom, layoutRow, fieldValues, modelLabel } from "./rows.js";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, layoutOptions, readTextFile, home, appHome, checking } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -43,14 +45,6 @@ const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 
-function duration(ms) {
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return "<1m";
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
-}
-
 // The agent's icon from the app's program table: a one-color glyph or a picture.
 function icon(p, size, color) {
   if (!p?.icon) return null;
@@ -68,7 +62,43 @@ export default class Agents extends View {
     if (!Array.isArray(this.pendingPins)) this.pendingPins = [];
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
-    cx.timer.every(30000, (cx) => cx.notify());
+    // Each agent's working span (spans.js), keyed by address and pane, kept across restarts.
+    try { this.spans = JSON.parse(localStorage.getItem("spans") ?? "{}"); } catch { this.spans = {}; }
+    if (!this.spans || typeof this.spans !== "object" || Array.isArray(this.spans)) this.spans = {};
+    this.models = new Map();
+    this.custom = null;
+    this.refresh(cx);
+    cx.timer.every(30000, (cx) => this.refresh(cx));
+  }
+
+  // Re-reads model names (the status line bridge's per-terminal files) and the custom rows file.
+  refresh(cx) {
+    cx.spawn(async (cx) => {
+      if (!checking()) {
+        const models = new Map();
+        for (const a of agents()) {
+          if (a.app !== "claude-code" || a.address.includes("/")) continue;
+          const raw = await readTextFile(`${home()}/.cache/herdr-claude/${a.address}.json`).catch(() => null);
+          try { if (raw) models.set(a.address, JSON.parse(raw)); } catch {}
+        }
+        this.models = models;
+        this.custom = parseCustom(await readTextFile(`${appHome()}/agents-sidebar.json`).catch(() => null));
+      }
+      cx.notify();
+    });
+  }
+
+  // Moves each agent's working span along, at the time the core says its state changed.
+  trackSpans(list, now) {
+    let dirty = false;
+    for (const a of list) {
+      const k = spanKey(a), prev = this.spans[k];
+      const next = track(prev, a.status, a.since ?? now);
+      if (next !== prev) { this.spans[k] = { ...next, seen: now }; dirty = true; }
+    }
+    if (!dirty) return;
+    this.spans = prune(this.spans, new Set(list.map(spanKey)), now);
+    localStorage.setItem("spans", JSON.stringify(this.spans));
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -207,6 +237,7 @@ export default class Agents extends View {
     const shown = focused()?.agent;
     const now = Date.now();
     this.track(list, now);
+    this.trackSpans(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
     const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
@@ -257,30 +288,18 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length)));
     };
 
-    // A row reads "space \u00b7 detail": the detail is a tab someone named or the
-    // agent's own title, never an automatic tab number unless two rows would
-    // otherwise read the same.
     // Read the pane snapshot once: every host read copies the whole list into JS.
-    const leads = leadPanes(panes());
+    const allPanes = panes();
+    const leads = leadPanes(allPanes);
+    const paneInfo = new Map(allPanes.map((p) => [p.pane, p]));
     const tabs = new Map(spaces().flatMap(s => s.tabs).map(tab => [tab.id, tab]));
-    const labels = new Map(list.map(a => {
-      const tab = tabs.get(a.tab);
-      const many = tabCounts.get(a.tab) > 1;
-      return [a.address, tab ? title(many ? { ...tab, named: false } : tab, many ? a : leads.get(a.tab)) : (a.title || a.program?.name || "")];
-    }));
-    const label = (a) => labels.get(a.address);
-    const detail = new Map(list.map(a => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
-    const seen = {};
-    for (const a of list) { const k = `${a.space_name}\u0000${detail.get(a.address) ?? ""}`; seen[k] = (seen[k] ?? 0) + 1; }
-    for (const a of list) {
-      if (detail.get(a.address) == null && seen[`${a.space_name}\u0000`] > 1) detail.set(a.address, label(a));
-    }
+    const names = autoNames(list, tabs, leads, tabCounts);
+    const opts = layoutOptions();
+    const rowsFor = (pinnedRow) => resolveRows({ preset: opts.agent_rows ?? "two", timer: opts.agent_timer ?? true, view: byPriority ? "priority" : "grouped", pinned: pinnedRow, custom: this.custom });
+    const notice = rowsFor(false).notice;
 
     const row = (a, i, subs = []) => {
       const pic = icon(a.program, 16, t.foreground);
-      const more = detail.get(a.address);
-      // An agent on another machine (`vps/t7`) says which.
-      const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       if (collapsed) {
         return h_flex()
           .id(`ag-${a.address}`)
@@ -297,34 +316,68 @@ export default class Agents extends View {
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
-      const when = this.since(a);
       const idle = a.status === "idle" && !a.focused;
       const isPinned = a.pinned;
-      const pin = div()
-        .id(`pin-${a.address}`)
+      // Hover actions sit where row 1's right-aligned part is; the status stays.
+      const action = (id, tip, glyph, onClick) => div()
+        .id(`${id}-${a.address}`)
         .flex_none()
         .p(2)
         .rounded(4)
         .text_color(t.dim)
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(isPinned ? "Unpin" : "Pin to the top")
+        .tooltip(tip)
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          run("terminal.pin", { terminal: a.address, pinned: !isPinned });
-          // The row moves away from under the pointer, and no hover-out comes.
+          onClick();
+          // The row may move away from under the pointer, and no hover-out comes.
           this.hovered = null;
           cx.notify();
         })
-        .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
-      // Under a space header the space goes without saying; an automatic tab number says nothing.
-      // Without a space header above (priority, pinned) the row names its space.
-      const full = byPriority || isPinned;
-      const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+        .child(svg(glyph).size(13));
+      // pane.rename with no name asks the person; an empty name unnames the pane.
+      const rename = action("rename", "Rename", "mods/workspace-chrome/square-pen.svg", () => run("pane.rename", { pane: a.pane }));
+      const pin = action("pin", isPinned ? "Unpin" : "Pin to the top", `mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`, () => run("terminal.pin", { terminal: a.address, pinned: !isPinned }));
+      const p = paneInfo.get(a.pane);
+      const auto = names.get(a.address);
+      const changedAt = a.since ?? this.since(a);
+      const values = fieldValues(a, {
+        name: displayName(auto, a.pane_name),
+        title: auto,
+        tabName: tabs.get(a.tab)?.name,
+        cwd: p?.cwd,
+        branch: p?.branch,
+        timer: timerText(this.spans[spanKey(a)], now),
+        since: changedAt ? duration(now - changedAt) : "",
+        model: modelLabel(this.models.get(a.address) ?? null, a),
+      });
+      // Under a space header the space goes without saying (layoutRow drops it).
+      const lines = rowsFor(isPinned).rows.map((spec) => layoutRow(spec, values, { spaceHeader: !byPriority && !isPinned }));
+      const rightItem = (item) => (item.field === "status"
+        ? this.status(t, a, byPriority && !isPinned)
+        : div().flex_none().text_size(11).text_color(t.dim).child(item.text));
+      const line = (l, idx) => {
+        const [first, ...more] = l.left;
+        const left = [];
+        if (idx === 0 && first) {
+          left.push(div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(first.text));
+          if (more.length) left.push(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more.map((x) => x.text).join(" \u00b7 ")}`));
+        } else if (l.left.length) {
+          left.push(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(l.left.map((x) => x.text).join(" \u00b7 ")));
+        }
+        const hovering = idx === 0 && this.hovered === a.address;
+        const right = hovering ? [rename, pin, ...l.right.filter((x) => x.field === "status").map(rightItem)] : l.right.map(rightItem);
+        return h_flex().min_w(0).gap(6).items_center()
+          .child(h_flex().flex_1().min_w(0).gap(5).items_center().children(left))
+          .when(idx === 0 && subs.length > 0, (el) => el.child(fold(a, subs)))
+          .children(right);
+      };
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
-        .h(30)
+        .py(lines.length > 1 ? 5 : 0)
+        .min_h(30)
         .flex_none()
         .rounded(8)
         .items_center()
@@ -344,14 +397,7 @@ export default class Agents extends View {
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
           })).child(pic)))
-        .child(h_flex().flex_1().min_w(0).gap(5).items_center()
-          .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))
-          .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
-        .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
-        .when(subs.length > 0, el => el.child(fold(a, subs)))
-        .when(this.hovered === a.address, el => el.child(pin))
-        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
-        .child(this.status(t, a, byPriority && !isPinned));
+        .child(v_flex().flex_1().min_w(0).gap(1).children(lines.map(line)));
     };
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
@@ -428,6 +474,7 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
+      .when(Boolean(notice) && !collapsed, (el) => el.child(div().px(16).pb(4).text_size(11).text_color(t.blocked).truncate().child(notice)))
       .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
       .when(collapsed, (el) =>
         el.child(
