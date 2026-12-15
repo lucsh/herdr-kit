@@ -76,3 +76,30 @@ test("modelLabel uses the file only for claude-code", () => {
   assert.deepEqual(modelLabel(file, { app: "codex", program: { name: "Codex" } }), { model: "Codex", effort: "" });
   assert.deepEqual(modelLabel(null, { app: "claude-code", program: { name: "Claude Code" } }), { model: "Claude Code", effort: "" });
 });
+
+test("status always goes to the right group, never into left text", () => {
+  const v = { name: "API fix", folder: "kit", branch: "main", timer: "12m", status: "" };
+  const noBar = layoutRow(["name", "timer", "status"], v, { spaceHeader: false });
+  assert.deepEqual(noBar.left.map((x) => x.field), ["name", "timer"]);
+  assert.deepEqual(noBar.right.map((x) => x.field), ["status"]);
+  const middle = layoutRow(["folder", "status", "branch", "|", "timer"], v, { spaceHeader: false });
+  assert.deepEqual(middle.left.map((x) => x.field), ["folder", "branch"]);
+  assert.deepEqual(middle.right.map((x) => x.field), ["timer", "status"]);
+});
+
+test("custom file with only unknown fields falls back with a notice", () => {
+  for (const text of ['{"rows":[["Name","Status"]]}', '{"rows":[["|"]]}']) {
+    const custom = parseCustom(text);
+    assert.ok(custom.error, text);
+    const r = resolveRows(opts({ preset: "custom", custom }));
+    assert.deepEqual(r.rows, PRESETS.two);
+    assert.match(r.notice, /^agents-sidebar\.json: /);
+  }
+});
+
+test("custom file with some unknown fields is used, and names them in the notice", () => {
+  const custom = parseCustom('{"rows":[["name","Branch","|","timer"]]}');
+  const r = resolveRows(opts({ preset: "custom", custom }));
+  assert.deepEqual(r.rows, [["name", "Branch", "|", "timer"]]);
+  assert.equal(r.notice, 'agents-sidebar.json: unknown field "Branch"');
+});

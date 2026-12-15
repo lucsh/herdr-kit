@@ -24,7 +24,7 @@ My Herdr desktop app setup, for any Mac.
 
 ## Requirements
 
-- The Herdr desktop app 0.1.19 or newer (built against 0.1.21), opened at least once.
+- The Herdr desktop app 0.1.21 or newer, opened at least once.
 - `git`, `jq`, `rsync`, and Node.js 20 or newer.
 - `gh`, logged in, for the Pull requests panel and the GitHub banners.
 - Xcode command-line tools (`xcode-select --install`), to build the calendar, GitHub banner and meeting alert helpers.

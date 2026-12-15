@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spanKey, track, timerText, duration, prune } from "../herdr/mods/my-agents/spans.js";
+import { spanKey, track, timerText, duration, prune, reconcile } from "../herdr/mods/my-agents/spans.js";
 
 const MIN = 60_000, DAY = 86_400_000;
 
@@ -69,4 +69,20 @@ test("prune keeps listed and recent, drops gone and old", () => {
     "t3|p3": { start: 1, end: 2, seen: now - DAY },
   };
   assert.deepEqual(Object.keys(prune(spans, new Set(["t1|p1"]), now)).sort(), ["t1|p1", "t3|p3"]);
+});
+
+test("reconcile drops spans from before the core started (recovered terminals)", () => {
+  const spans = { "t65|p1": { start: 100, end: null }, "t66|p2": { start: 100, end: 200 }, "t67|p3": { start: 5000, end: null } };
+  assert.deepEqual(Object.keys(reconcile(spans, new Set(["t65|p1", "t66|p2", "t67|p3"]), new Set(), 1000)).sort(), ["t67|p3"]);
+});
+
+test("reconcile drops a span whose agent left the list during this run", () => {
+  const spans = { "t1|p1": { start: 5000, end: null }, "t2|p2": { start: 5000, end: 6000 } };
+  assert.deepEqual(Object.keys(reconcile(spans, new Set(["t2|p2"]), new Set(["t1|p1", "t2|p2"]), 1000)), ["t2|p2"]);
+});
+
+test("reconcile keeps unlisted spans not yet seen this run (the list is empty right after a start)", () => {
+  const spans = { "t1|p1": { start: 5000, end: null } };
+  assert.deepEqual(Object.keys(reconcile(spans, new Set(), new Set(), 1000)), ["t1|p1"]);
+  assert.deepEqual(Object.keys(reconcile(spans, new Set(["t1|p1"]), new Set(), null)), ["t1|p1"]);
 });

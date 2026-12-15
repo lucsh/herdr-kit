@@ -3,9 +3,9 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { leadPanes, autoNames, displayName } from "./names.js";
-import { spanKey, track, timerText, prune, duration } from "./spans.js";
+import { spanKey, track, timerText, prune, reconcile, duration } from "./spans.js";
 import { resolveRows, parseCustom, layoutRow, fieldValues, modelLabel } from "./rows.js";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, layoutOptions, readTextFile, home, appHome, checking } from "herdr";
+import { exec, agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, layoutOptions, readTextFile, home, appHome, checking } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -67,6 +67,10 @@ export default class Agents extends View {
     if (!this.spans || typeof this.spans !== "object" || Array.isArray(this.spans)) this.spans = {};
     this.models = new Map();
     this.custom = null;
+    // When herdr-core started (spans from before belong to agents a recovered terminal replaced),
+    // and the spans this run has seen listed (one that leaves the list is dropped).
+    this.coreStart = null;
+    this.seenKeys = new Set();
     this.refresh(cx);
     cx.timer.every(30000, (cx) => this.refresh(cx));
   }
@@ -83,6 +87,8 @@ export default class Agents extends View {
         }
         this.models = models;
         this.custom = parseCustom(await readTextFile(`${appHome()}/agents-sidebar.json`).catch(() => null));
+        const core = await exec("hc", ["server", "status"], { timeout: 5000 }).catch(() => null);
+        try { const up = JSON.parse(core?.stdout ?? "").uptime_ms; if (Number.isFinite(up)) this.coreStart = Date.now() - up; } catch {}
       }
       cx.notify();
     });
@@ -90,14 +96,18 @@ export default class Agents extends View {
 
   // Moves each agent's working span along, at the time the core says its state changed.
   trackSpans(list, now) {
-    let dirty = false;
+    const listed = new Set(list.map(spanKey));
+    for (const k of listed) this.seenKeys.add(k);
+    const kept = reconcile(this.spans, listed, this.seenKeys, this.coreStart);
+    let dirty = Object.keys(kept).length !== Object.keys(this.spans).length;
+    this.spans = kept;
     for (const a of list) {
       const k = spanKey(a), prev = this.spans[k];
       const next = track(prev, a.status, a.since ?? now);
       if (next !== prev) { this.spans[k] = { ...next, seen: now }; dirty = true; }
     }
     if (!dirty) return;
-    this.spans = prune(this.spans, new Set(list.map(spanKey)), now);
+    this.spans = prune(this.spans, listed, now);
     localStorage.setItem("spans", JSON.stringify(this.spans));
   }
 

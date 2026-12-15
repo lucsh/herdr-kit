@@ -61,7 +61,8 @@ if [ -d /Applications/Herdr.app ] || [ -d "$HOME/Applications/Herdr.app" ]; then
 if [ -d "$HERDR" ]; then report ok "Herdr home $HERDR"; else report FAIL "$HERDR missing" "open the Herdr app once (person)"; fi
 if command -v herdr-app >/dev/null; then
   v=$(herdr-app --version 2>/dev/null | awk '{print $2}')
-  if [ "$(printf '%s\n' "$HERDR_MIN" "$v" | sort -V | head -1)" != "$HERDR_MIN" ]; then report FAIL "Herdr $v is older than $HERDR_MIN" "update Herdr (person); the layout's Settings options need $HERDR_MIN or newer"
+  if [ -z "$v" ]; then report warn "couldn't read Herdr's version" "the kit needs Herdr $HERDR_MIN or newer; check with herdr-app --version"
+  elif [ "$(printf '%s\n' "$HERDR_MIN" "$v" | sort -V | head -1)" != "$HERDR_MIN" ]; then report FAIL "Herdr $v is older than $HERDR_MIN" "update Herdr (person); the agents sidebar's pane names and Settings options need $HERDR_MIN or newer"
   elif [ "$v" = "$HERDR_BUILT" ]; then report ok "herdr-app $v"
   else report warn "Herdr $v, kit built against $HERDR_BUILT" "fine; the my-* mods are copies and won't get Herdr's updates"; fi
 else report warn "herdr-app not on PATH" "mod checks and the layout switch are skipped; press ctrl-shift-l in Herdr after"; fi

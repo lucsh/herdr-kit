@@ -13,8 +13,10 @@ export const PRESETS = {
  *  space header does (Priority view, the Pinned group); custom rows are used as written. */
 export function resolveRows({ preset, timer, view, pinned, custom }) {
   let rows, notice = null;
-  if (preset === "custom" && custom?.rows) rows = custom.rows;
-  else {
+  if (preset === "custom" && custom?.rows) {
+    rows = custom.rows;
+    if (custom.unknown?.length) notice = `agents-sidebar.json: unknown field${custom.unknown.length > 1 ? "s" : ""} ${custom.unknown.map((f) => `"${f}"`).join(", ")}`;
+  } else {
     if (preset === "custom") notice = `agents-sidebar.json: ${custom?.error ?? "missing"}`;
     const base = PRESETS[preset === "one" ? "one" : "two"];
     const noHeader = view !== "grouped" || pinned;
@@ -28,7 +30,8 @@ export function resolveRows({ preset, timer, view, pinned, custom }) {
   return { rows, notice };
 }
 
-/** {rows} from the custom file's text, {error} when it isn't usable, null when there's no file. */
+/** {rows, unknown} from the custom file's text (unknown: field names it doesn't know, ignored when
+ *  drawing), {error} when it isn't usable or names no known field, null when there's no file. */
 export function parseCustom(text) {
   if (text == null) return null;
   let json;
@@ -36,17 +39,22 @@ export function parseCustom(text) {
   const rows = json?.rows;
   if (!Array.isArray(rows) || !rows.length) return { error: '"rows" must be a non-empty list of rows' };
   if (!rows.every((r) => Array.isArray(r) && r.length && r.every((f) => typeof f === "string"))) return { error: "each row must be a non-empty list of field names" };
-  return { rows };
+  const unknown = [...new Set(rows.flat().filter((f) => f !== "|" && !FIELDS.includes(f)))];
+  if (!rows.flat().some((f) => FIELDS.includes(f))) return { error: `no known field (${unknown.length ? unknown.map((f) => `"${f}"`).join(", ") : "only |"})` };
+  return unknown.length ? { rows, unknown } : { rows };
 }
 
 /** One row split at the first "|": unknown fields, empty values and (under a space header) the
- *  space are dropped; status always stays, since the mod draws it. */
+ *  space are dropped. Status, which the mod draws as an element, always ends the right group. */
 export function layoutRow(spec, values, { spaceHeader }) {
   const cut = spec.indexOf("|");
   const pick = (fields) => fields
-    .filter((f) => FIELDS.includes(f) && !(spaceHeader && f === "space") && (f === "status" || values[f]))
-    .map((f) => ({ field: f, text: f === "status" ? "" : values[f] }));
-  return cut < 0 ? { left: pick(spec), right: [] } : { left: pick(spec.slice(0, cut)), right: pick(spec.slice(cut + 1)) };
+    .filter((f) => FIELDS.includes(f) && f !== "status" && !(spaceHeader && f === "space") && values[f])
+    .map((f) => ({ field: f, text: values[f] }));
+  const status = spec.includes("status") ? [{ field: "status", text: "" }] : [];
+  return cut < 0
+    ? { left: pick(spec), right: status }
+    : { left: pick(spec.slice(0, cut)), right: [...pick(spec.slice(cut + 1)), ...status] };
 }
 
 /** Every field's text for one agent. */

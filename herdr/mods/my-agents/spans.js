@@ -35,3 +35,14 @@ export function timerText(span, now) {
 export function prune(spans, listedKeys, now) {
   return Object.fromEntries(Object.entries(spans).filter(([k, s]) => listedKeys.has(k) || now - (s.seen ?? 0) <= KEEP_MS));
 }
+
+/** Drops spans that can't belong to the agent now in that pane: ones that started before the core
+ *  did (a recovered terminal keeps its address and pane, but its agent is new), and ones whose agent
+ *  left the list during this run. `coreStart` is null until known; unseen keys are kept, since the
+ *  list is empty right after a start. */
+export function reconcile(spans, listedKeys, seenKeys, coreStart) {
+  return Object.fromEntries(Object.entries(spans).filter(([k, s]) => {
+    if (coreStart != null && s.start != null && s.start < coreStart) return false;
+    return listedKeys.has(k) || !seenKeys.has(k);
+  }));
+}
