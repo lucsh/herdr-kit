@@ -103,3 +103,29 @@ test("CLI list prints one line per feature with availability", () => {
   assert.equal(cal[5], "macOS only");
   assert.equal(lines.find((l) => l[0] === "resume")[6], "0");
 });
+
+test("--only none selects nothing (the checklist with everything unticked)", () => {
+  assert.deepEqual(sel(["--only", "none"], ["inbox", "tasks"]).selected, []);
+  assert.deepEqual(switchChanges(["inbox", "tasks"], []), { feature_inbox: false, feature_tasks: false });
+  assert.deepEqual(switchChanges(["inbox", "agent-banners"], []), { feature_inbox: false, feature_agent_banners: false });
+});
+
+test("CLI: prune covers everything installed, even features deselected on an earlier run", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "features-"));
+  const remembered = path.join(dir, "features"), manifest = path.join(dir, "manifest.txt");
+  fs.writeFileSync(remembered, "inbox\n");
+  fs.writeFileSync(manifest, "/h/.config/herdr-app/mods/inbox\n/h/.config/herdr-app/mods/repo-tasks\n/h/.config/herdr-app/mods/my-tabs\n");
+  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", manifest, "--only", "none"], { encoding: "utf8" });
+  assert.match(r.stdout, /^prune=inbox tasks$/m);
+});
+
+test("CLI: an empty remembered file means no features, not 'no file'", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "features-"));
+  const remembered = path.join(dir, "features"), manifest = path.join(dir, "manifest.txt");
+  fs.writeFileSync(remembered, "\n");
+  fs.writeFileSync(manifest, "/h/.config/herdr-app/mods/repo-tasks\n");
+  const r = spawnSync(process.execPath, [CLI, "resolve", "--platform", "macos", "--remembered", remembered, "--manifest", manifest], { encoding: "utf8" });
+  assert.match(r.stdout, /^selected=$/m);
+  assert.match(r.stdout, /^previous=$/m);
+  assert.match(r.stdout, /^prune=tasks$/m);
+});
