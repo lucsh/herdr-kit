@@ -4,18 +4,18 @@ You are installing this kit for the person at the computer: on a Mac, or on Wind
 
 ## Steps
 
-1. **Ask about reboot resume.** `--with-resume` adds a Claude Code SessionStart/SessionEnd hook and a line in `~/.zshrc`, so each Herdr terminal resumes its Claude session after a reboot. It's the person's choice; the default is without. Done when you know whether to pass it.
+1. **Ask which features they want.** Show the person the "Pick your features" table in README.md and the pictures in "What you get" (`docs/images/`). The ids are `inbox`, `meeting-alerts`, `calendar`, `tasks`, `pull-requests`, `agent-banners`, `resume`; everything but `resume` is the default. You run without a terminal, so there's no checklist: pass their choice as `--only <ids>` in every command below. Reboot resume (`resume`) adds a Claude Code SessionStart/SessionEnd hook and a line in `~/.zshrc`; it's their choice. Done when you have the list.
 
-2. **Check.** Run `./install.sh --check` (plus `--with-resume` if chosen). It changes nothing. Every line that isn't `ok` ends with its fix after `->`.
+2. **Check.** Run `./install.sh --check --only <ids>`. It prints `Features:` with the resolved choice; a feature that can't run here (macOS only) is a `warn` with the reason. It changes nothing. Every line that isn't `ok` ends with its fix after `->`.
    - `FAIL` under Prerequisites: fix it. Run `brew install …` fixes yourself after telling the person; hand `(person)` fixes to them.
    - `FAIL` under "Would block the install": a mod, layout or file of the same name exists that the kit didn't install. Show the person the path. Rerun with `--force` (it backs the old one up as `*.bak-herdr-kit-*` and replaces it) only after they agree.
    - `warn`: the install works without it, minus one feature. Tell the person which, and fix it if they want. `gh` not signed in costs the Pull requests panel, its "Waiting on you" list and the GitHub banners. No `swiftc` costs the Calendar panel, the GitHub banners, the agent banners (agent alerts then stay in-app) and the meeting alerts. No `claude` costs the Inbox panel.
 
    Done when the check prints `Ready to install.` (with `--force` agreed for any remaining "would block" lines).
 
-3. **Install.** First tell the person that macOS will show two prompts for "Herdr Calendar" (access to Calendars, then permission to control Calendar) and one for "Herdr Notify" (notifications). All three need Allow. For Herdr Notify, the alert style should be Banners. Then run `./install.sh` with the flags from steps 1 and 2. Done when it prints `Done.` Pass every `note:` line and every `  - ` line it printed on to the person: these are settings it kept instead of replacing, such as an existing Claude status line and the one line to add to it.
+3. **Install.** First tell the person that macOS will show two prompts for "Herdr Calendar" (access to Calendars, then permission to control Calendar) and one for "Herdr Notify" (notifications). All three need Allow. For Herdr Notify, the alert style should be Banners. (Only the prompts for the features chosen: Herdr Calendar comes with `calendar` or `meeting-alerts`, Herdr Notify with `pull-requests` or `agent-banners`.) Then run `./install.sh --only <ids>` with any flag from step 2. Done when it prints `Done.` Pass every `note:` line and every `  - ` line it printed on to the person: these are settings it kept instead of replacing, such as an existing Claude status line and the one line to add to it.
 
-4. **Verify.** Each of these must hold:
+4. **Verify.** Each of these must hold, for the features installed:
    - `herdr-app status` shows `"layout": "main-md"` and `"errors": []`. If Herdr isn't running, ask the person to open it and pick main-md with `ctrl-shift-l`.
    - `tasks path` prints a path under `~/.local/state/herdr-tasks/`.
    - `jq '{error, events: (.events | length)}' ~/.cache/herdr-calendar/today.json` shows `"error": null`. If it shows `"denied"`, the person turns on Herdr Calendar in System Settings › Privacy & Security › Calendars, then presses Sync in the Calendar panel.
@@ -32,7 +32,9 @@ You are installing this kit for the person at the computer: on a Mac, or on Wind
    - `gh auth login`, if it was skipped;
    - the two settings files they may want to edit: `~/.local/share/herdr-meeting-alert/config.json` (which `calendars` to alert on, lead time, sound, the app per call service) and `~/.local/share/herdr-inbox/config.json` (`alertChannels` to follow, `voiceFile` for drafts in their own style);
    - that another meeting app with full-screen alerts will ring too until they turn its alert off;
-   - restarting Claude and Codex sessions that were already running, so they read the new Tasks block in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`.
+   - restarting Claude and Codex sessions that were already running, so they read the new Tasks block in `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` (with `tasks`);
+   - that panels start hidden (the tab-bar buttons open them), and each installed feature has an on/off in Settings › Look;
+   - any `note: still installed: …` line: features dropped on this run stay installed, switched off, until `./install.sh --prune`.
 
 ## Rules
 
