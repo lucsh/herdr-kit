@@ -25,10 +25,16 @@ export function track(prev, status, now) {
   return span;
 }
 
-/** "12m" while working, "took 23m" after, "" before any work. */
-export function timerText(span, now) {
-  if (span?.start == null) return "";
-  return span.end == null ? duration(now - span.start) : `took ${duration(span.end - span.start)}`;
+/** "12m" while a stretch is open. Idle or done: the work behind it ("took 23m", else the session's
+ *  total Claude time "Σ 53m") and how long it has sat ("idle 3h", "done 5m"). Otherwise "". */
+export function timerText(span, now, { status, since, total } = {}) {
+  if (span?.start != null && span.end == null) return duration(now - span.start);
+  const took = span?.start != null ? `took ${duration(span.end - span.start)}` : "";
+  if (status == null) return took;
+  if (status !== "idle" && status !== "done") return "";
+  const work = took || (total > 0 ? `Σ ${duration(total)}` : "");
+  const sat = since ? `${status} ${duration(now - since)}` : "";
+  return [work, sat].filter(Boolean).join(" · ");
 }
 
 /** Drops spans for agents that aren't listed and weren't seen for 30 days. */

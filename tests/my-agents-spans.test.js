@@ -86,3 +86,18 @@ test("reconcile keeps unlisted spans not yet seen this run (the list is empty ri
   assert.deepEqual(Object.keys(reconcile(spans, new Set(), new Set(), 1000)), ["t1|p1"]);
   assert.deepEqual(Object.keys(reconcile(spans, new Set(["t1|p1"]), new Set(), null)), ["t1|p1"]);
 });
+
+test("timerText when not working: work done, then how long it has sat", () => {
+  const H = 60 * MIN;
+  assert.equal(timerText({ start: 0, end: 23 * MIN }, 4 * H, { status: "idle", since: H }), "took 23m · idle 3h");
+  assert.equal(timerText(undefined, 4 * H, { status: "idle", since: 3 * H, total: 53 * MIN }), "Σ 53m · idle 1h");
+  assert.equal(timerText({ start: null, end: null }, 4 * H, { status: "idle", since: 2 * H, total: 0 }), "idle 2h");
+  assert.equal(timerText(undefined, 4 * H, { status: "idle", since: 2 * H }), "idle 2h");
+  assert.equal(timerText({ start: 0, end: 23 * MIN }, H, { status: "done", since: 55 * MIN }), "took 23m · done 5m");
+});
+
+test("timerText while working or waiting ignores the extras", () => {
+  assert.equal(timerText({ start: 0, end: null }, 12 * MIN, { status: "working", since: 0, total: 99 * MIN }), "12m");
+  assert.equal(timerText({ start: 0, end: null }, 12 * MIN, { status: "blocked", since: 11 * MIN }), "12m");
+  assert.equal(timerText(undefined, 12 * MIN, { status: "blocked", since: 11 * MIN, total: 5 * MIN }), "");
+});

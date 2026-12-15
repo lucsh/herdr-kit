@@ -72,9 +72,10 @@ test("fieldValues", () => {
 
 test("modelLabel uses the file only for claude-code", () => {
   const file = { model: { display_name: "Opus 5.5" }, effort: { level: "high" } };
-  assert.deepEqual(modelLabel(file, { app: "claude-code", program: { name: "Claude Code" } }), { model: "Opus 5.5", effort: "high" });
-  assert.deepEqual(modelLabel(file, { app: "codex", program: { name: "Codex" } }), { model: "Codex", effort: "" });
-  assert.deepEqual(modelLabel(null, { app: "claude-code", program: { name: "Claude Code" } }), { model: "Claude Code", effort: "" });
+  assert.deepEqual(modelLabel(file, { app: "claude-code", program: { name: "Claude Code" } }), { model: "Opus 5.5", effort: "high", total: 0 });
+  assert.deepEqual(modelLabel({ ...file, cost: { total_api_duration_ms: 3185049 } }, { app: "claude-code", program: { name: "Claude Code" } }).total, 3185049);
+  assert.deepEqual(modelLabel(file, { app: "codex", program: { name: "Codex" } }), { model: "Codex", effort: "", total: 0 });
+  assert.deepEqual(modelLabel(null, { app: "claude-code", program: { name: "Claude Code" } }), { model: "Claude Code", effort: "", total: 0 });
 });
 
 test("status always goes to the right group, never into left text", () => {

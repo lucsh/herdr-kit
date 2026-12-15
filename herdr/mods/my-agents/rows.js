@@ -77,8 +77,11 @@ export function fieldValues(agent, ctx) {
   };
 }
 
-/** Model and effort from a Claude session's status line file; anything else shows its program. */
+/** Model, effort and the session's total Claude (API) time in ms from a Claude session's status line
+ *  file; anything else shows its program and no total. */
 export function modelLabel(file, agent) {
-  if (agent.app === "claude-code" && file?.model?.display_name) return { model: file.model.display_name, effort: file.effort?.level ?? "" };
-  return { model: agent.program?.name ?? "", effort: "" };
+  if (agent.app === "claude-code" && file?.model?.display_name) {
+    return { model: file.model.display_name, effort: file.effort?.level ?? "", total: Number(file.cost?.total_api_duration_ms) || 0 };
+  }
+  return { model: agent.program?.name ?? "", effort: "", total: 0 };
 }

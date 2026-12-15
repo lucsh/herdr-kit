@@ -352,15 +352,16 @@ export default class Agents extends View {
       const p = paneInfo.get(a.pane);
       const auto = names.get(a.address);
       const changedAt = a.since ?? this.since(a);
+      const model = modelLabel(this.models.get(a.address) ?? null, a);
       const values = fieldValues(a, {
         name: displayName(auto, a.pane_name),
         title: auto,
         tabName: tabs.get(a.tab)?.name,
         cwd: p?.cwd,
         branch: p?.branch,
-        timer: timerText(this.spans[spanKey(a)], now),
+        timer: timerText(this.spans[spanKey(a)], now, { status: a.status, since: changedAt, total: model.total }),
         since: changedAt ? duration(now - changedAt) : "",
-        model: modelLabel(this.models.get(a.address) ?? null, a),
+        model,
       });
       // Under a space header the space goes without saying (layoutRow drops it).
       const lines = rowsFor(isPinned).rows.map((spec) => layoutRow(spec, values, { spaceHeader: !byPriority && !isPinned }));
