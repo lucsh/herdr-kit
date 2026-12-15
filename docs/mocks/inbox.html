@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css"><style>
+body { display: flex; gap: 28px; align-items: flex-start; }
+.panel { width: 400px; background: var(--bg); }
+.top { height: 42px; padding: 0 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.tabs { display: flex; gap: 1px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; font-size: 12px; }
+.tabs span { padding: 2px 7px; border-radius: 5px; color: var(--dim); } .tabs .on { background: var(--hover); color: var(--fg); }
+.list { padding: 6px; }
+.sec { padding: 8px 8px 2px; font-size: 11px; color: var(--dim); } .sec b { font-weight: 600; margin-right: 6px; }
+.msg { padding: 5px 8px; border-radius: 7px; } .msg.draft { background: var(--hover); }
+.who { font-weight: 600; font-size: 12.5px; } .alert .who { color: var(--accent); }
+.text { font-size: 12px; color: var(--muted); }
+.box { margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); padding: 6px 8px; font-size: 12.5px; line-height: 1.4; }
+.issue { padding: 6px 8px; } .issue .sum { font-size: 12.5px; margin-top: 2px; }
+</style></head><body>
+<div>
+  <div class="caption">Slack: what's waiting on you, with a reply drafted</div>
+  <div class="panel">
+    <div class="top"><b>Inbox</b><div class="tabs"><span class="on">Slack <span class="dim">5</span></span><span>Jira <span>4</span></span></div><span class="grow"></span><span class="small dim">updated 15:12</span><span class="chip">↻</span></div>
+    <div class="list">
+      <div class="sec"><b>Waiting on you</b>3</div>
+      <div class="msg draft">
+        <div class="row"><span class="who">Maya Okafor</span><span class="grow"></span><span class="small dim">4m</span></div>
+        <div class="text trunc">Can you look at the refund retry PR before standup? It touches the webhook handler</div>
+        <div class="box">yep, on it now. I'll leave comments on the webhook part before standup</div>
+        <div class="row" style="margin-top:6px"><span class="chip primary">Put in Slack</span><span class="grow"></span><span class="chip">Redraft</span><span class="chip">Discard</span></div>
+      </div>
+      <div class="msg"><div class="row"><span class="who">Tomás Herrera</span><span class="small dim trunc grow">Tomás, Priya, you</span><span class="small dim">22m</span><span class="chip">Draft reply</span></div><div class="text trunc">Are we still shipping the search facets on Thursday?</div></div>
+      <div class="msg"><div class="row"><span class="who">Priya Nair</span><span class="grow"></span><span class="small dim">1h</span><span class="chip">Draft reply</span></div><div class="text trunc">thanks for the review!</div></div>
+      <div class="sec"><b>Mentions</b>2</div>
+      <div class="msg"><div class="row"><span class="who">Leo Brandt</span><span class="small dim trunc grow">#platform</span><span class="small dim">3h</span><span class="chip">Draft reply</span></div><div class="text trunc">@you could you own the queue migration rollout plan?</div></div>
+      <div class="msg"><div class="row"><span class="who">Sara Kim</span><span class="small dim trunc grow">#storefront</span><span class="small dim">5h</span><span class="chip">Draft reply</span></div><div class="text trunc">checkout a11y results are in the doc, @you take a look when you can</div></div>
+      <div class="sec"><b>Alerts · #incidents</b>1</div>
+      <div class="msg alert"><div class="row"><span class="who">incident</span><span class="small dim grow">#incidents</span><span class="small dim">12m</span></div><div class="text trunc">🚨 Elevated 5xx on payments-api (p95 2.4s), investigating</div></div>
+    </div>
+  </div>
+</div>
+<div>
+  <div class="caption">Jira: your open tickets</div>
+  <div class="panel">
+    <div class="top"><b>Inbox</b><div class="tabs"><span>Slack <span>5</span></span><span class="on">Jira <span class="dim">4</span></span></div><span class="grow"></span><span class="small dim">updated 15:12</span><span class="chip">↻</span></div>
+    <div class="list">
+      <div class="issue"><div class="row small"><span class="dim">PAY-142</span><span class="dot" style="background:var(--working)"></span><span class="muted grow">In Progress</span><span class="dim">2h</span></div><div class="sum">Retry failed refunds with backoff instead of dropping them</div></div>
+      <div class="issue"><div class="row small"><span class="dim">WEB-88</span><span class="dot" style="background:var(--working)"></span><span class="muted grow">In Review</span><span class="dim">1d</span></div><div class="sum">Checkout page: keyboard focus order and labels</div></div>
+      <div class="issue"><div class="row small"><span class="dim">OPS-301</span><span class="dot" style="background:var(--dim)"></span><span class="muted grow">To Do</span><span class="dim">Mon</span></div><div class="sum">Move nightly cron jobs to the job queue</div></div>
+      <div class="issue"><div class="row small"><span class="dim">SRCH-57</span><span class="dot" style="background:var(--dim)"></span><span class="muted grow">To Do</span><span class="dim">Fri</span></div><div class="sum">Quarantine flaky facet tests and file follow-ups</div></div>
+    </div>
+  </div>
+</div>
+</body></html>
