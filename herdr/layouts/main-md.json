@@ -153,7 +153,8 @@
                         "props": {
                           "lang": "en"
                         }
-                      }
+                      },
+                      "hidden": true
                     }
                   ],
                   "active": "files"
@@ -185,7 +186,19 @@
                   "min": 120,
                   "content": {
                     "mod": "day-calendar"
-                  }
+                  },
+                  "hidden": true
+                },
+                {
+                  "id": "inbox",
+                  "type": "block",
+                  "content": {
+                    "mod": "inbox"
+                  },
+                  "size": {
+                    "weight": 1
+                  },
+                  "hidden": true
                 },
                 {
                   "id": "tasks",
@@ -196,7 +209,8 @@
                   "size": {
                     "weight": 1
                   },
-                  "min": 120
+                  "min": 120,
+                  "hidden": true
                 }
               ]
             }
@@ -231,6 +245,16 @@
               "content": {
                 "mod": "gh-banners"
               }
+            },
+            {
+              "id": "meeting-alert",
+              "type": "block",
+              "content": {
+                "mod": "meeting-alert"
+              },
+              "size": {
+                "px": 0
+              }
             }
           ]
         }
@@ -251,5 +275,95 @@
   "traffic_lights": [
     12,
     16
-  ]
+  ],
+  "options": {
+    "agent_rows": {
+      "kind": "choice",
+      "label": "Agent rows",
+      "description": "What each agent in the sidebar shows. Custom reads ~/.config/herdr-app/agents-sidebar.json.",
+      "default": "two",
+      "choices": [
+        {
+          "value": "one",
+          "label": "One line"
+        },
+        {
+          "value": "two",
+          "label": "Two lines"
+        },
+        {
+          "value": "custom",
+          "label": "Custom"
+        }
+      ]
+    },
+    "agent_timer": {
+      "kind": "switch",
+      "label": "Agent working time",
+      "default": true
+    },
+    "feature_inbox": {
+      "kind": "switch",
+      "label": "Inbox",
+      "default": true,
+      "description": "Slack and Jira panel. Off hides it and stops its fetches.",
+      "set": {
+        "off": {
+          "inbox": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "feature_calendar": {
+      "kind": "switch",
+      "label": "Calendar",
+      "default": true,
+      "description": "Today's events panel. Off hides it and stops its refreshes.",
+      "set": {
+        "off": {
+          "calendar": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "feature_tasks": {
+      "kind": "switch",
+      "label": "Tasks",
+      "default": true,
+      "set": {
+        "off": {
+          "tasks": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "feature_pull_requests": {
+      "kind": "switch",
+      "label": "Pull requests and GitHub banners",
+      "default": true,
+      "description": "Off hides the panel and stops GitHub checks and banners.",
+      "set": {
+        "off": {
+          "pr-flow": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "feature_meeting_alerts": {
+      "kind": "switch",
+      "label": "Meeting alerts",
+      "default": true,
+      "description": "The ringing card before each call."
+    },
+    "feature_agent_banners": {
+      "kind": "switch",
+      "label": "Agent banners",
+      "default": true,
+      "description": "macOS banners when an agent needs you; off keeps them in Herdr."
+    }
+  }
 }
