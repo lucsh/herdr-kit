@@ -4,7 +4,7 @@
 // 5 minutes so alerts don't depend on the Calendar panel being shown. Draws nothing (0 px block).
 // Settings: ~/.local/share/herdr-meeting-alert/config.json.
 import { View, div } from "gpui-kit";
-import { exec, readTextFile, home, checking, notify, window } from "herdr";
+import { exec, readTextFile, home, checking, notify, window, layoutOptions } from "herdr";
 
 const DEFAULTS = { calendars: [], leadSeconds: 60, requireLink: true, sound: "Submarine" };
 /** How long after the start a missed alert still fires (e.g. after waking from sleep). */
@@ -27,6 +27,7 @@ export default class MeetingAlert extends View {
 
   /** Runs the calendar helper in the background when today.json is over 4 minutes old. */
   refresh(cx) {
+    if (layoutOptions()?.feature_meeting_alerts === false) return;
     cx.spawn(async () => {
       const day = await this.read(this.file);
       if (day?.fetched_at && Date.now() - Date.parse(day.fetched_at) < 240000) return;
@@ -41,6 +42,8 @@ export default class MeetingAlert extends View {
 
   /** Launches the alert for each meeting inside its window; warns when the calendar data is stale. */
   check(cx) {
+    // Switched off in Settings: no checks, no alerts, no calendar helper runs.
+    if (layoutOptions()?.feature_meeting_alerts === false) return;
     cx.spawn(async () => {
       const cfg = { ...DEFAULTS, ...(await this.read(`${this.base}/config.json`)) };
       const day = await this.read(this.file);

@@ -8,6 +8,8 @@ The feature pictures below are mocks with made-up names and data (sources in `do
 
 ## What you get
 
+Everything below except the layout, theme, Files panel, status bar and agents sidebar is optional: the installer asks which features you want (see [Pick your features](#pick-your-features)).
+
 - **The `main-md` layout.** It has a sidebar, a tab bar with Files, Changes, Pull requests, Calendar, Inbox and Tasks buttons, and a bottom status bar.
 - **The `luc` theme.** It uses the colors of luc.sh: olive-black background, warm off-white text, coral accent.
 - **Files panel.** It has a search box. Code opens in a syntax-highlighted pane and markdown opens in a preview pane.
@@ -33,7 +35,7 @@ The feature pictures below are mocks with made-up names and data (sources in `do
 
 - **Right column.** Calendar, Inbox and Tasks share it; drag the dividers to change the split, or the column's left edge to change its width. The tab-bar buttons show and hide each one, and `cmd-shift-g` toggles the whole column.
 - **Sub-agents from any session.** A `herdr` Claude Code skill: ask any Claude session running in Herdr to "spin up a sub-agent for X", and it starts a worker in its own terminal with `hc`, waits for it and reports back. The worker shows as that session's child, and you can attach to it at any time.
-- **Optional (`--with-resume`):** after a reboot, each terminal resumes the Claude session it was running.
+- **Reboot resume (off by default):** after a reboot, each terminal resumes the Claude session it was running.
 
 ## Requirements
 
@@ -60,12 +62,30 @@ Run the same installer from inside your WSL distro. It finds the Windows Herdr a
 ```sh
 git clone <this repo> ~/Repos/herdr-kit
 ~/Repos/herdr-kit/install.sh --check         # what's missing, what would block; changes nothing
-~/Repos/herdr-kit/install.sh                 # add --with-resume for reboot resume
+~/Repos/herdr-kit/install.sh                 # asks which features to install
 ```
 
-Asking an agent to install it? Point it at this folder: `AGENTS.md` walks it through checking, installing and verifying.
+Asking an agent to install it? Point it at this folder: `AGENTS.md` walks it through choosing features, checking, installing and verifying.
 
-You can rerun it at any time; it updates what it installed and changes nothing else.
+You can rerun it at any time; it updates what it installed, keeps your last choice of features, and changes nothing else.
+
+### Pick your features
+
+| Feature | Id | Needs |
+|---|---|---|
+| [Inbox](#what-you-get) (Slack + Jira, drafted replies) | `inbox` | Claude Code with the claude.ai Slack and Atlassian connectors |
+| [Meeting alerts](#what-you-get) | `meeting-alerts` | macOS |
+| Calendar panel | `calendar` | macOS |
+| Tasks panel and `tasks` command | `tasks` | |
+| Pull requests panel and GitHub banners | `pull-requests` | `gh`, signed in |
+| Agent banners | `agent-banners` | macOS |
+| Reboot resume (off by default) | `resume` | `python3` |
+
+- **In a terminal**, the installer shows these as a checklist, starting from your last choice (or everything but reboot resume). Type numbers to toggle, Enter to install.
+- **Flags** skip the checklist: `--only inbox,tasks` installs exactly those; `--skip meeting-alerts` takes them out of your last choice; `--with-resume` adds reboot resume.
+- **Rerun with fewer features**, and the ones you dropped stay installed but switched off, and the installer says so. `--prune` removes them, keeping your `config.json` files and task lists.
+- **Afterwards**, Settings › Look has an on/off for each installed feature: off hides its panel or banners and stops its background work (no Inbox fetches, no meeting checks, no GitHub polling). A rerun never changes a switch you set yourself.
+- **Panels start hidden** after an install; the tab-bar buttons open them.
 
 It never overwrites files it didn't install. If a mod or layout of the same name exists, it stops before changing anything. `--force` backs those up as `*.bak-herdr-kit-*` and replaces them.
 
@@ -75,9 +95,12 @@ Settings are merged, never replaced:
 |---|---|
 | Herdr `settings.json` | `theme: "luc"`, only if no theme is set |
 | Herdr `keys.json` | `cmd-shift-g` and `cmd-shift-o`, each only if that key is free |
-| `~/.claude/settings.json` | the status line, only if none is set; otherwise the installer prints the one line to add to yours. With `--with-resume`, also two hooks |
-| `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` | a marked "Tasks" block |
-| `~/.zshrc` | a marked `source` line, with `--with-resume` only |
+| Herdr `settings.json` | a feature's Settings switch, only when you add or drop that feature on a rerun |
+| `~/.claude/settings.json` | the status line, only if none is set; otherwise the installer prints the one line to add to yours. With reboot resume, also two hooks |
+| `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` | a marked "Tasks" block, with Tasks only |
+| `~/.zshrc` | a marked `source` line, with reboot resume only |
+
+Dropping Tasks or reboot resume on a rerun takes their lines out again (no files are deleted).
 
 Every file it edits is backed up first as `<file>.bak-herdr-kit-<time>`.
 
@@ -89,7 +112,7 @@ Every file it edits is backed up first as `<file>.bak-herdr-kit-<time>`.
 | `tasks` command | `~/.local/bin/tasks` (needs to be on your PATH) |
 | herdr-tasks checkout | `~/.local/share/herdr-tasks` |
 | `herdr` Claude Code skill | `~/.claude/skills/herdr/` |
-| Status line and hook scripts, install manifest | `~/.local/share/herdr-kit/` |
+| Status line and hook scripts, install manifest, your feature choice (`features`) | `~/.local/share/herdr-kit/` |
 | Calendar helper (source, build script, app) | `~/.local/share/herdr-calendar/` |
 | GitHub banner helper (source, build script, app) | `~/.local/share/herdr-notify/` |
 | Inbox scripts and `config.json` | `~/.local/share/herdr-inbox/` |

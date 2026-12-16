@@ -3,7 +3,7 @@
 // file, reruns the helper every 5 minutes, and Sync asks macOS to refresh the calendar accounts first.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, readTextFile, watchFolder, theme, home, window } from "herdr";
+import { exec, readTextFile, watchFolder, theme, home, window, layoutOptions } from "herdr";
 
 /** Opens a folder or URL with the system's opener: Finder, Explorer (from WSL or Windows), or xdg-open. */
 function openExternal(target) {
@@ -32,10 +32,12 @@ export default class DayCalendar extends View {
     this.dir = `${home()}/.cache/herdr-calendar`;
     this.app = `${home()}/.local/share/herdr-calendar/HerdrCalendar.app`;
     this.data = null; this.raw = null; this.syncingSince = null; this.missing = false; this.showDone = false;
-    this.fetch(cx, false);
-    cx.timer.every(300000, cx => this.fetch(cx, false));
+    // Switched off in Settings (feature_calendar): no background helper runs; Sync still works.
+    const on = () => layoutOptions()?.feature_calendar !== false;
+    if (on()) this.fetch(cx, false);
+    cx.timer.every(300000, cx => { if (on()) this.fetch(cx, false); });
     cx.timer.every(60000, cx => {
-      if (this.data?.date && this.data.date !== ymd(new Date())) this.fetch(cx, false);
+      if (on() && this.data?.date && this.data.date !== ymd(new Date())) this.fetch(cx, false);
       if (this.syncingSince && Date.now() - this.syncingSince > 30000) this.syncingSince = null;
       cx.notify();
     });
