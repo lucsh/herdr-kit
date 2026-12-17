@@ -302,6 +302,12 @@
       "label": "Agent working time",
       "default": true
     },
+    "agent_gradient": {
+      "kind": "switch",
+      "label": "Agent gradient",
+      "description": "A working agent's name runs a moving gradient.",
+      "default": false
+    },
     "feature_inbox": {
       "kind": "switch",
       "label": "Inbox",
