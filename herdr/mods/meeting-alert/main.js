@@ -11,7 +11,7 @@ const DEFAULTS = { calendars: [], leadSeconds: 60, requireLink: true, sound: "Su
 const GRACE_MS = 2 * 60000;
 
 export default class MeetingAlert extends View {
-  /** Checks every 20 s for a meeting to announce and refreshes the calendar every 5 minutes. */
+  /** Checks every 5 s for a meeting to announce and refreshes the calendar every 5 minutes. */
   init(_props, cx) {
     this.base = `${home()}/.local/share/herdr-meeting-alert`;
     this.calApp = `${home()}/.local/share/herdr-calendar/HerdrCalendar.app`;
@@ -21,7 +21,7 @@ export default class MeetingAlert extends View {
     if (checking() || window()?.platform !== "macos") return;
     this.refresh(cx);
     cx.timer.every(300000, cx => this.refresh(cx));
-    cx.timer.every(20000, cx => this.check(cx));
+    cx.timer.every(5000, cx => this.check(cx));
     this.check(cx);
   }
 

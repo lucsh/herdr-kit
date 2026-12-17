@@ -4,10 +4,11 @@
 // (the helper skips the run when another copy fetched recently). Draft reply asks draft.mjs for a reply
 // in your voice (drafts.json); Put in Slack saves the edited text as a Slack draft in that conversation
 // through send.mjs (its safety hook lets only that exact draft through) and opens the conversation, so
-// you press Enter in Slack and the message carries no "Sent using Claude".
+// you press Enter in Slack and the message carries no "Sent using Claude". Hide takes a Slack message out
+// of the list (hidden.json, kept a week); Show hidden brings the hidden ones back to unhide.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
-import { exec, readTextFile, watchFolder, theme, home, checking, notify, layoutOptions } from "herdr";
+import { exec, readTextFile, writeTextFile, watchFolder, theme, home, checking, notify, layoutOptions } from "herdr";
 
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -32,6 +33,7 @@ export default class Inbox extends View {
     this.helper = `${bin}/fetch.mjs`; this.drafter = `${bin}/draft.mjs`; this.sender = `${bin}/send.mjs`;
     this.data = null; this.raw = null; this.tab = "slack"; this.running = false; this.failed = null;
     this.drafts = {}; this.draftsRaw = null; this.areas = {}; this.shownText = {}; this.busy = {};
+    this.hidden = {}; this.hiddenRaw = null; this.showHidden = false;
     if (checking()) return;
     // Switched off in Settings (feature_inbox): no background fetches; Refresh still works.
     const on = () => layoutOptions()?.feature_inbox !== false;
@@ -47,7 +49,7 @@ export default class Inbox extends View {
     });
   }
 
-  /** Rereads inbox.json and drafts.json; redraws only when one changed. */
+  /** Rereads inbox.json, drafts.json and hidden.json; redraws only when one changed. */
   async load(cx) {
     const raw = await readTextFile(`${this.dir}/inbox.json`).catch(() => null);
     if (raw && raw !== this.raw) { try { this.data = JSON.parse(raw); this.raw = raw; cx.notify(); } catch {} }
@@ -55,6 +57,26 @@ export default class Inbox extends View {
     if (draftsRaw && draftsRaw !== this.draftsRaw) {
       try { this.drafts = JSON.parse(draftsRaw); this.draftsRaw = draftsRaw; this.syncAreas(); cx.notify(); } catch {}
     }
+    const hiddenRaw = await readTextFile(`${this.dir}/hidden.json`).catch(() => null);
+    if (hiddenRaw && hiddenRaw !== this.hiddenRaw) { try { this.hidden = JSON.parse(hiddenRaw); this.hiddenRaw = hiddenRaw; cx.notify(); } catch {} }
+  }
+
+  /** Hides a Slack message from the list, or unhides it; hidden.json drops entries older than a week. */
+  setHidden(cx, ts, on) {
+    if (on) this.hidden = { ...this.hidden, [ts]: Date.now() };
+    else { const { [ts]: _, ...rest } = this.hidden; this.hidden = rest; }
+    const file = `${this.dir}/hidden.json`;
+    cx.spawn(async cx => {
+      // Another Herdr window may write the file between read and write: retry on a stale snapshot.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const raw = await readTextFile(file).catch(() => null);
+        let all = {}; try { all = raw ? JSON.parse(raw) : {}; } catch {}
+        for (const [k, at] of Object.entries(all)) if (Date.now() - at > 7 * 86400e3) delete all[k];
+        if (on) all[ts] = Date.now(); else delete all[ts];
+        const text = JSON.stringify(all);
+        try { await writeTextFile(file, text, raw); this.hidden = all; this.hiddenRaw = text; cx.notify(); return; } catch {}
+      }
+    });
   }
 
   /** One editable box per draft; a new draft text replaces the box's text unless it was edited. */
@@ -172,21 +194,27 @@ export default class Inbox extends View {
     const text = m.text.replace(/\s+/g, " ");
     const d = this.drafts[m.ts], busy = this.busy[m.ts] || (d?.drafting ? "drafting" : d?.sending ? "sending" : null);
     const replyable = kind !== "alert", area = this.areas[m.ts], inSlack = Boolean(d?.sent), hasDraft = Boolean(d?.text && area && !busy && !inSlack);
-    return v_flex().id(`sl-${kind}-${m.ts}`).flex_none().px(8).py(5).gap(1).rounded(7).when(hasDraft, el => el.bg(t.hover))
+    const hidden = Boolean(this.hidden[m.ts]);
+    const hide = div().id(`hide-${m.ts}`).flex_none().px(5).h(22).flex().items_center().rounded(6).cursor_pointer().text_size(11).text_color(t.dim)
+      .hover(s => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => { cx.stop_propagation(); this.setHidden(cx, m.ts, !hidden); cx.notify(); })
+      .child(hidden ? "Unhide" : "Hide");
+    return v_flex().id(`sl-${kind}-${m.ts}`).flex_none().px(8).py(5).gap(1).rounded(7).when(hasDraft, el => el.bg(t.hover)).when(hidden, el => el.opacity(0.5))
       .child(v_flex().id(`sl-open-${m.ts}`).gap(1).cursor_pointer().rounded(5).tooltip(text.slice(0, 400))
         .on_click(() => this.open(m.permalink))
         .child(h_flex().gap(6).items_center().min_w(0)
           .child(div().flex_none().text_size(12.5).font_semibold().text_color(kind === "alert" ? t.blocked : t.foreground).child(m.fromName))
           .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(where))
           .child(div().flex_none().text_size(11).text_color(t.dim).child(ago(m.time)))
-          .when(replyable && !d && !busy, el => el.child(this.chip(t, `draft-${m.ts}`, "Draft reply", cx => this.draft(cx, m, kind)))))
+          .when(replyable && !d && !busy && !hidden, el => el.child(this.chip(t, `draft-${m.ts}`, "Draft reply", cx => this.draft(cx, m, kind))))
+          .child(hide))
         .child(div().truncate().text_size(12).text_color(t.muted).child(text || "(no text)")))
       .when(Boolean(busy), el => el.child(h_flex().gap(6).items_center().pt(3).text_size(11.5).text_color(t.dim)
         .child(div().w(10).text_color(t.accent).frames(SPIN, 80)).child(busy === "sending" ? "putting it in Slack…" : "drafting a reply…")))
       .when(inSlack && !busy, el => el.child(h_flex().gap(5).items_center().pt(4)
         .child(div().flex_1().text_size(11.5).text_color(t.dim).child("In your Slack drafts: send it from Slack"))
         .child(this.chip(t, `open-slack-${m.ts}`, "Open in Slack", () => this.openSlack(d, m), { primary: true }))
-        .child(this.chip(t, `done-${m.ts}`, "Done", cx => this.discard(cx, m.ts)))))
+        .child(this.chip(t, `done-${m.ts}`, "Done", cx => { this.discard(cx, m.ts); this.setHidden(cx, m.ts, true); }))))
       .when(hasDraft, el => el.child(v_flex().pt(4).gap(5)
         .child(div().rounded(6).border_1().border_color(t.border).bg(t.background).px(8).py(5)
           .child(Textarea.new(area).w_full().text_size(12.5).text_color(t.foreground)))
@@ -216,7 +244,11 @@ export default class Inbox extends View {
   /** Header with tabs and Refresh, then the open tab's list. */
   render(cx) {
     const t = theme(), d = this.data;
-    const dms = d?.dms ?? [], mentions = d?.mentions ?? [], alerts = d?.alerts ?? [], jira = d?.jira ?? [];
+    const allDms = d?.dms ?? [], allMentions = d?.mentions ?? [], allAlerts = d?.alerts ?? [], jira = d?.jira ?? [];
+    const visible = (ms) => ms.filter(m => !this.hidden[m.ts]);
+    const dms = visible(allDms), mentions = visible(allMentions), alerts = visible(allAlerts);
+    const hiddenCount = allDms.length + allMentions.length + allAlerts.length - dms.length - mentions.length - alerts.length;
+    const listed = (all, vis) => (this.showHidden ? all : vis);
     const busy = this.running || Boolean(d?.fetching);
     const updated = d?.fetched_at ? hm(new Date(d.fetched_at)) : null;
     const errors = [...(d?.errors ?? []), ...(this.failed ? [this.failed] : [])];
@@ -226,13 +258,18 @@ export default class Inbox extends View {
     if (!d) list.push(empty(busy ? "Fetching Slack and Jira…" : "Nothing yet"));
     else if (this.tab === "slack") {
       list.push(this.section(t, "dms", "Waiting on you", dms.length));
-      list.push(...(dms.length ? dms.map(m => this.message(t, m, "dm")) : [empty("No DMs waiting on you")]));
+      list.push(...(listed(allDms, dms).length ? listed(allDms, dms).map(m => this.message(t, m, "dm")) : [empty("No DMs waiting on you")]));
       list.push(this.section(t, "mentions", "Mentions", mentions.length));
-      list.push(...(mentions.length ? mentions.map(m => this.message(t, m, "mention")) : [empty("No mentions in the last two working days")]));
+      list.push(...(listed(allMentions, mentions).length ? listed(allMentions, mentions).map(m => this.message(t, m, "mention")) : [empty("No mentions in the last two working days")]));
       if (d.configured?.alerts?.length) {
         list.push(this.section(t, "alerts", `Alerts · ${d.configured.alerts.map(c => `#${c}`).join(" ")}`, alerts.length));
-        list.push(...(alerts.length ? alerts.map(m => this.message(t, m, "alert")) : [empty("Quiet since yesterday")]));
+        list.push(...(listed(allAlerts, alerts).length ? listed(allAlerts, alerts).map(m => this.message(t, m, "alert")) : [empty("Quiet since yesterday")]));
       }
+      if (hiddenCount > 0) list.push(h_flex().id("inbox-hidden").flex_none().px(8).pt(8).pb(4).gap(6).items_center().text_size(11).text_color(t.dim)
+        .child(div().child(`${hiddenCount} hidden`))
+        .child(div().id("inbox-show-hidden").cursor_pointer().text_color(t.accent).hover(s => s.opacity(0.85))
+          .on_click((_e, cx) => { this.showHidden = !this.showHidden; cx.notify(); })
+          .child(this.showHidden ? "Hide them" : "Show hidden")));
     } else {
       list.push(...(jira.length ? jira.map(i => this.issue(t, i))
         : [empty(d.configured?.jira === false ? "No Jira site found. Set jiraSite in ~/.local/share/herdr-inbox/config.json." : "No open tickets assigned to you")]));
