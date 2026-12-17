@@ -5,6 +5,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { leadPanes, autoNames, displayName } from "./names.js";
 import { spanKey, track, timerText, prune, reconcile, duration } from "./spans.js";
 import { resolveRows, parseCustom, layoutRow, fieldValues, modelLabel } from "./rows.js";
+import { stopsFor, palette, glyphLayers } from "./gradient.js";
 import { exec, agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, layoutOptions, readTextFile, home, appHome, checking } from "herdr";
 
 function find(node, id) {
@@ -49,6 +50,18 @@ const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 function icon(p, size, color) {
   if (!p?.icon) return null;
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
+}
+
+let gradientKey = "", gradientColors = [];
+
+// A working agent's name with a gradient running through it, all in native frames():
+// over 40 glyphs the row is clipped anyway.
+function gradientText(text, t) {
+  const stops = stopsFor(t);
+  if (stops.join() !== gradientKey) [gradientKey, gradientColors] = [stops.join(), palette(stops, 16)];
+  return h_flex().min_w(0).overflow_hidden().whitespace_nowrap().children(glyphLayers(Array.from(text).slice(0, 40).join(""), gradientColors.length).map(({ ch, layers }) =>
+    div().relative().flex_none().text_color(t.foreground + "00").child(ch)
+      .children(layers.map((list, c) => div().absolute().top(0).left(0).text_color(gradientColors[c]).frames(list, 120)))));
 }
 
 export default class Agents extends View {
@@ -307,6 +320,7 @@ export default class Agents extends View {
     const opts = layoutOptions();
     const rowsFor = (pinnedRow) => resolveRows({ preset: opts.agent_rows ?? "two", timer: opts.agent_timer ?? true, view: byPriority ? "priority" : "grouped", pinned: pinnedRow, custom: this.custom });
     const notice = rowsFor(false).notice;
+    const gradient = opts.agent_gradient ?? false;
 
     const row = (a, i, subs = []) => {
       const pic = icon(a.program, 16, t.foreground);
@@ -372,7 +386,9 @@ export default class Agents extends View {
         const [first, ...more] = l.left;
         const left = [];
         if (idx === 0 && first) {
-          left.push(div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(first.text));
+          left.push(gradient && a.status === "working"
+            ? gradientText(first.text, t)
+            : div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(first.text));
           if (more.length) left.push(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more.map((x) => x.text).join(" \u00b7 ")}`));
         } else if (l.left.length) {
           left.push(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(l.left.map((x) => x.text).join(" \u00b7 ")));
