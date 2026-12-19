@@ -34,6 +34,7 @@ function label(tab, lead) {
 export default class Tabs extends View {
   init(_props, cx) {
     this.pressed = null;
+    this.actionsOpen = false;
     this.installed = {};
     if (!checking()) {
       this.findMods(cx);
@@ -117,8 +118,8 @@ export default class Tabs extends View {
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
     const stop = (_e, cx) => cx.stop_propagation();
-    const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-      .on_mouse_down("left", stop).on_click(action).child(label);
+    const button = (id, label) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
+      .on_mouse_down("left", stop).child(label);
     const item = (c, i) => {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
       const program = lead?.program;
@@ -176,22 +177,27 @@ export default class Tabs extends View {
           else { run("layout.show", { id }); run("layout.show", { id: "right" }); }
         }).child(svg(icon).size(14)).child(label);
     };
+    const toggleLabel = this.actionsOpen ? "Hide tab bar buttons" : "Show tab bar buttons";
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
-      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
-      .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
-      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-      .when(enabled.includes("pr-flow"), el => el.child(panelButton("pr-flow", "Pull requests", "mods/pr-flow/merge.svg")))
-      .when(Boolean(right), el => el
-        .when(usable("calendar"), el => el.child(sideButton("calendar", "Calendar", "mods/workspace-chrome/clock.svg")))
-        .when(usable("inbox"), el => el.child(sideButton("inbox", "Inbox", "mods/inbox/inbox.svg")))
-        .when(usable("tasks"), el => el.child(sideButton("tasks", "Tasks", "mods/workspace-chrome/circle-check.svg"))))
-      .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/my-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
-        .child(button("maximize", w.platform === "windows" ? svg(`mods/my-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
-        .child(button("close-window", w.platform === "windows" ? svg("mods/my-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
+      .when(this.actionsOpen, el => el.child(h_flex().id("tab-actions").flex_initial().min_w(0).items_center().gap(3).overflow_x_scroll()
+        .child(button("tab-new", "+").on_click(() => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+        .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
+        .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
+        .when(enabled.includes("pr-flow"), el => el.child(panelButton("pr-flow", "Pull requests", "mods/pr-flow/merge.svg")))
+        .when(Boolean(right), el => el
+          .when(usable("calendar"), el => el.child(sideButton("calendar", "Calendar", "mods/workspace-chrome/clock.svg")))
+          .when(usable("inbox"), el => el.child(sideButton("inbox", "Inbox", "mods/inbox/inbox.svg")))
+          .when(usable("tasks"), el => el.child(sideButton("tasks", "Tasks", "mods/workspace-chrome/circle-check.svg"))))))
+      .child(button("toggle-tab-actions", svg(`mods/workspace-chrome/chevron-${this.actionsOpen ? "right" : "left"}.svg`).size(18))
+        .cursor_pointer().accessibility_label(toggleLabel).tooltip(toggleLabel)
+        .on_click((_e, cx) => { this.actionsOpen = !this.actionsOpen; cx.notify(); }))
+      .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/my-tabs/win-min.svg").size(16) : "−").on_click(() => run("window.minimize")))
+        .child(button("maximize", w.platform === "windows" ? svg(`mods/my-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□").on_click(() => run("window.maximize")))
+        .child(button("close-window", w.platform === "windows" ? svg("mods/my-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13)).on_click(() => run("window.close"))));
   }
 }
