@@ -10,7 +10,7 @@ The feature pictures below are mocks with made-up names and data (sources in `do
 
 Everything below except the layout, theme, Files panel, status bar and agents sidebar is optional: the installer asks which features you want (see [Pick your features](#pick-your-features)).
 
-- **The `main-md` layout.** It has a sidebar, a tab bar with Files, Changes, Pull requests, Calendar, Inbox and Tasks buttons, and a bottom status bar.
+- **The `main-md` layout.** It has a sidebar, a tab bar and a bottom status bar. Click `<` at the top right to show `+`, Files, Changes, Pull requests, Calendar, Inbox and Tasks. Click `>` to hide the buttons and leave open panels in place.
 - **The `luc` theme.** It uses the colors of luc.sh: olive-black background, warm off-white text, coral accent.
 - **Files panel.** It has a search box. Code opens in a syntax-highlighted pane and markdown opens in a preview pane.
 - **Tasks panel.** Each repo gets one to-do list, shared by all of its worktrees. Outside a repo it shows a global list; inside one, the header switches between the repo's list and the global one. Agents add to the same list with `tasks add "[<branch>] <text>"`. The `tasks` command is zamarrowski/herdr-tasks' CLI, pinned in `kit.env`.
@@ -85,7 +85,7 @@ You can rerun it at any time; it updates what it installed, keeps your last choi
 - **Flags** skip the checklist: `--only inbox,tasks` installs exactly those; `--skip meeting-alerts` takes them out of your last choice; `--with-resume` adds reboot resume.
 - **Rerun with fewer features**, and the ones you dropped stay installed but switched off, and the installer says so. `--prune` removes them, keeping your `config.json` files and task lists.
 - **Afterwards**, Settings › Look has an on/off for each installed feature: off hides its panel or banners and stops its background work (no Inbox fetches, no meeting checks, no GitHub polling). A rerun never changes a switch you set yourself.
-- **Panels start hidden** after an install; the tab-bar buttons open them.
+- **Panels start hidden** after an install. Click `<` at the top right to reveal their buttons.
 
 It never overwrites files it didn't install. If a mod or layout of the same name exists, it stops before changing anything. `--force` backs those up as `*.bak-herdr-kit-*` and replaces them.
 
