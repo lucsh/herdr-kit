@@ -283,7 +283,7 @@ fi
 
 # ── meeting alert helper (needs no permissions, so rebuilding asks nothing) ──
 if has meeting-alert && command -v swiftc >/dev/null; then
-  want=$(cat "$ALERT/src/main.swift" "$ALERT/src/Info.plist" | shasum | cut -c1-40)
+  want=$(cat "$ALERT"/src/*.swift "$ALERT/src/Info.plist" | shasum | cut -c1-40)
   if [ ! -d "$ALERT/HerdrMeetingAlert.app" ] || [ "$(cat "$ALERT/.built-source.sha" 2>/dev/null)" != "$want" ]; then
     echo "Building the meeting alert helper"
     sh "$ALERT/build.sh" >/dev/null && echo "$want" > "$ALERT/.built-source.sha"

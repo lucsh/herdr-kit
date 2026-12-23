@@ -75,6 +75,14 @@ func openCall(_ url: URL) {
   }
 }
 
+if CommandLine.arguments.dropFirst().first == "--menu-bar" {
+  let app = NSApplication.shared
+  app.setActivationPolicy(.accessory)
+  let menu = CalendarMenu()
+  withExtendedLifetime(menu) { app.run() }
+  exit(0)
+}
+
 // --resolve <url>: prints what Join would open, without opening anything.
 if let r = arg("--resolve"), let u = URL(string: r) {
   let (app, target) = joinTarget(u)
