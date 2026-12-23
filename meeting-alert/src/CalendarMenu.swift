@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-private struct Meeting: Decodable {
+private struct MenuState: Decodable {
   let title: String
-  let start: Date
+  let start: Date?
   let until: Double
 }
 
@@ -88,7 +88,7 @@ private struct Agenda: View {
   var body: some View {
     let earlier = events.filter { $0.end <= now }
     let remaining = events.filter { $0.end > now }
-    let rows = remaining.count + (showEarlier ? earlier.count : 0)
+    let rows = max(1, remaining.count) + (showEarlier ? earlier.count : 0)
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
         if !earlier.isEmpty {
@@ -110,6 +110,10 @@ private struct Agenda: View {
           Circle().frame(width: 6, height: 6)
           Rectangle().frame(height: 1)
         }.foregroundStyle(accent).padding(.horizontal, 8).frame(height: 16)
+        if remaining.isEmpty {
+          Text(earlier.isEmpty ? "No meetings today" : "No more meetings today")
+            .font(.system(size: 13)).foregroundStyle(.secondary).frame(maxWidth: .infinity).frame(height: 50)
+        }
         ForEach(remaining.indices, id: \.self) { i in
           if remaining[i].start > now { row(remaining[i]) }
         }
@@ -127,6 +131,7 @@ private final class MenuLabel: NSTextField {
 }
 
 final class CalendarMenu: NSObject {
+  private static let countdownWidth: CGFloat = 88
   private let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".cache/herdr-calendar")
   private let item: NSStatusItem
   private let name = MenuLabel(labelWithString: ""), countdown = MenuLabel(labelWithString: "")
@@ -138,7 +143,7 @@ final class CalendarMenu: NSObject {
     // Multiple Herdr windows can launch the helper. Only one owns the menu item.
     let lock = open(dir.appendingPathComponent("menu-bar.lock").path, O_CREAT | O_RDWR, 0o600)
     guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { exit(0) }
-    item = NSStatusBar.system.statusItem(withLength: 88)
+    item = NSStatusBar.system.statusItem(withLength: Self.countdownWidth)
     super.init()
     decoder.dateDecodingStrategy = .iso8601
     item.autosaveName = "HerdrNextMeeting"
@@ -173,16 +178,23 @@ final class CalendarMenu: NSObject {
   private func refresh() {
     let now = Date()
     guard let data = try? Data(contentsOf: dir.appendingPathComponent("next.json")),
-          let next = try? decoder.decode(Meeting.self, from: data),
-          next.until > now.timeIntervalSince1970 * 1000, next.start > now else { exit(0) }
-    let label = next.title.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-    let remaining = duration(Int(ceil(next.start.timeIntervalSince(now) / 60)))
+          let next = try? decoder.decode(MenuState.self, from: data),
+          next.until > now.timeIntervalSince1970 * 1000 else { exit(0) }
+    let minutes = next.start.map { Int(ceil($0.timeIntervalSince(now) / 60)) } ?? 0
+    let idle = minutes <= 0
+    let label = idle ? "Today’s schedule" : next.title.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    if name.isHidden != idle {
+      name.isHidden = idle
+      countdown.isHidden = idle
+      item.length = idle ? NSStatusItem.squareLength : Self.countdownWidth
+      item.button?.image = idle ? NSImage(systemSymbolName: "calendar", accessibilityDescription: label) : nil
+    }
     if name.stringValue != label {
       name.stringValue = label
       if hover.isVisible { showTitle() }
     }
-    countdown.stringValue = "in \(remaining)"
-    item.button?.setAccessibilityLabel("\(label) in \(remaining)")
+    countdown.stringValue = idle ? "" : "in \(duration(minutes))"
+    item.button?.setAccessibilityLabel(idle ? label : "\(label) \(countdown.stringValue)")
     if popover.isShown { updateAgenda() }
   }
 
