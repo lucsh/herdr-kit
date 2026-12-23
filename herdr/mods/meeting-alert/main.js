@@ -42,18 +42,20 @@ export default class MeetingAlert extends View {
   }
 
   // Renew once a minute so the menu item expires if Herdr quits or the layout changes.
-  async updateMenu({ title = "", start = "" } = {}) {
-    const key = start && JSON.stringify([start, title]), now = Date.now();
-    if (key === this.menu.key && (!start || now < this.menu.until - 30000)) return;
+  async updateMenu(visible = false, { title = "", start = "" } = {}) {
+    const key = visible ? JSON.stringify([start, title]) : "", now = Date.now();
+    if (key === this.menu.key && (!visible || now < this.menu.until - 30000)) return;
     const path = `${home()}/.cache/herdr-calendar/next.json`, until = now + 90000;
-    const state = start ? { title, start, until } : null;
-    const launch = start && (key !== this.menu.key || now >= this.menu.until);
+    const state = visible ? { title, start: start || null, until } : null;
     const app = `${this.base}/HerdrMeetingAlert.app`;
     try {
+      // An older helper can still own the menu lock at launch, then exit on the first idle update.
+      const launch = visible && (key !== this.menu.key || now >= this.menu.until ||
+        (await exec("pgrep", ["-f", "/HerdrMeetingAlert --menu-bar$"])).code === 1);
       if (launch) {
-        // During an upgrade the mod can reload before the helper. Build 1 rings for unknown flags.
+        // During upgrades the mod can reload first. Build 1 rings for unknown flags and build 2 exits without a start.
         const version = await exec("plutil", ["-extract", "CFBundleVersion", "raw", "-o", "-", `${app}/Contents/Info.plist`]);
-        if (version.code !== 0 || !(Number(version.stdout) >= 2)) return;
+        if (version.code !== 0 || !(Number(version.stdout) >= 3)) return;
       }
       await writeTextFile(path, JSON.stringify(state), await readTextFile(path));
       if (launch) {
@@ -94,7 +96,7 @@ export default class MeetingAlert extends View {
           "--calendar", e.calendar, "--sound", String(cfg.sound), ...(e.link ? ["--link", e.link] : [])];
         await exec("open", args).catch(() => null);
       }
-      await this.updateMenu(next);
+      await this.updateMenu(!stale, next);
     });
   }
 

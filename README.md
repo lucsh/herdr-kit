@@ -29,7 +29,7 @@ Everything below except the layout, theme, Files panel, status bar and agents si
 
   ![Meeting alert card in the middle of the screen](docs/images/meeting-alert.png)
 
-- **Next meeting in the macOS menu bar.** With Meeting alerts enabled, the countdown shows the next meeting that matches your filters. Hover for the full title or click to see today's schedule and join a call. Hold Command and drag the item to move it closer to the clock. It disappears after the last matching meeting starts.
+- **Next meeting in the macOS menu bar.** With Meeting alerts enabled, the countdown shows the next meeting that matches your filters. Hover for the full title. When no matching meetings are coming up today, a calendar icon takes its place. Click either to see today's schedule and join a call. Hold Command and drag the item to move it closer to the clock.
 
   ![Hovering over the countdown shows the full meeting title. Clicking opens today's schedule with Join buttons.](docs/images/calendar-menu.png)
 
