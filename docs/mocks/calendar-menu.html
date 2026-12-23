@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="mock.css"><style>
+body { width: 760px; display: grid; grid-template-columns: 152px 1fr; gap: 20px; font-family: -apple-system, system-ui, sans-serif; }
+aside { padding-top: 5px; }
+aside strong { font-size: 15px; }
+aside p { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 5px; }
+.desktop { border-radius: 12px; box-shadow: inset 0 0 0 1px #ffffff18; overflow: hidden;
+  background: radial-gradient(ellipse at 10% 5%, #53657b, transparent 70%), radial-gradient(ellipse at 90% 95%, #653e52, transparent 70%), #242630; }
+.bar { height: 34px; display: flex; align-items: center; justify-content: flex-end; gap: 15px; padding: 0 15px;
+  background: #0e101580; color: white; font-weight: 500; box-shadow: 0 1px #ffffff0f; }
+.next { width: 88px; padding: 2px 6px; font-size: 10px; line-height: 11px; font-weight: 600; text-align: center; border-radius: 6px; }
+.open .next { background: #ffffff25; }
+.tip { width: fit-content; margin: 5px 0 24px auto; position: relative; right: 171px; background: #212121; color: white;
+  font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 7px; box-shadow: 0 4px 12px #0005; }
+.agenda { position: relative; width: 440px; margin: 14px 22px 24px auto; padding: 8px; border-radius: 16px;
+  background: var(--bg); box-shadow: 0 8px 26px #0008, 0 0 0 1px #ffffff25; color: #f3f3f3; font-weight: 500; }
+.agenda::before { content: ""; position: absolute; top: -9px; right: 228px; border: 10px solid transparent; border-top: 0; border-bottom-color: var(--bg); }
+.earlier { font-size: 11px; color: #ffffff91; height: 24px; padding: 4px 10px; }
+.event, .now { display: flex; align-items: center; gap: 9px; height: 50px; padding: 0 8px; }
+.event time, .now time { text-align: right; width: 42px; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.event i { width: 3px; height: 36px; border-radius: 2px; background: #b594f5; }
+small { display: block; color: #ffffff91; margin-top: 4px; font: 11px -apple-system, system-ui, sans-serif; }
+.current { background: #ea42561f; border-radius: 7px; }
+.join { margin-left: auto; font-size: 11.5px; border-radius: 6px; padding: 4px 9px; background: #ffffff15; }
+.now { gap: 6px; color: var(--accent); height: 16px; }
+.now time { font-size: 10.5px; }
+.now i, .now::after { background: currentColor; }
+.now i { width: 6px; height: 6px; border-radius: 50%; }
+.now::after { content: ""; flex: 1; height: 1px; }
+</style></head><body>
+<template>
+  <div class="bar">
+    <svg width="26" height="13" viewBox="0 0 26 13" fill="white"><rect x=".5" y="1" width="22" height="11" rx="3" fill="none" stroke="white" opacity=".65"/><rect x="2.5" y="3" width="16" height="7" rx="1.5"/><path d="M24 4q4 2.5 0 5Z"/></svg>
+    <svg width="18" height="14" viewBox="0 0 18 14" stroke="white" stroke-width="2.2" fill="none"><path d="M1 4Q9-2 17 4M4 7Q9 3 14 7M7 10Q9 8.5 11 10"/><circle cx="9" cy="12" r="1" fill="white" stroke="none"/></svg>
+    <div class="next"><div class="trunc">Design review for checkout</div>in 48m</div>
+    <svg width="16" height="16" viewBox="0 0 16 16" stroke="white" stroke-width="1.7" fill="none"><circle cx="6.5" cy="6.5" r="5"/><path d="m10.5 10.5 4 4" stroke-linecap="round"/></svg>
+    <svg width="17" height="16" viewBox="0 0 17 16" fill="white"><rect y="1" width="17" height="6" rx="3"/><circle cx="4" cy="4" r="2" fill="#22232b"/><rect x=".75" y="9.5" width="15.5" height="5" rx="2.5" fill="none" stroke="white" stroke-width="1.5"/><circle cx="13" cy="12" r="1.5"/></svg>
+    <span>Wed 23 Dec　14:42</span>
+  </div>
+</template>
+<aside><strong>Hover</strong><p>See the full meeting title.</p></aside>
+<div class="desktop"><div class="tip">Design review for checkout</div></div>
+<aside><strong>Click</strong><p>Check today's schedule and join a call.</p></aside>
+<div class="desktop open">
+  <div class="agenda">
+    <div class="earlier">›　Earlier · 3</div>
+    <div class="event current"><time>14:30<small>30m</small></time><i style="background:#8eaec4"></i><div>Focus time<small>now · ends 15:00</small></div></div>
+    <div class="now"><time>14:42</time><i></i></div>
+    <div class="event"><time>15:30<small>30m</small></time><i></i><div>Design review for checkout<small>Work</small></div><div class="join">Join</div></div>
+    <div class="event"><time>16:00<small>45m</small></time><i></i><div>Engineering sync<small>Work</small></div><div class="join">Join</div></div>
+    <div class="event"><time>17:30<small>1h</small></time><i style="background:#a8c07a"></i><div>Climbing<small>Personal</small></div></div>
+  </div>
+</div>
+<script>
+for (const desk of document.querySelectorAll('.desktop')) desk.prepend(document.querySelector('template').content.cloneNode(true))
+</script>
+</body></html>

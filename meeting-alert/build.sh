@@ -7,6 +7,6 @@ app=$here/HerdrMeetingAlert.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$here/src/Info.plist" "$app/Contents/Info.plist"
-swiftc -O -o "$app/Contents/MacOS/HerdrMeetingAlert" "$here/src/main.swift"
+swiftc -O -o "$app/Contents/MacOS/HerdrMeetingAlert" "$here"/src/*.swift
 codesign --force --sign - "$app" 2>/dev/null
 echo "$app"

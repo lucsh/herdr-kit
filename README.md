@@ -29,6 +29,10 @@ Everything below except the layout, theme, Files panel, status bar and agents si
 
   ![Meeting alert card in the middle of the screen](docs/images/meeting-alert.png)
 
+- **Next meeting in the macOS menu bar.** With Meeting alerts enabled, the countdown shows the next meeting that matches your filters. Hover for the full title or click to see today's schedule and join a call. Hold Command and drag the item to move it closer to the clock. It disappears after the last matching meeting starts.
+
+  ![Hovering over the countdown shows the full meeting title. Clicking opens today's schedule with Join buttons.](docs/images/calendar-menu.png)
+
 - **Inbox panel.** Slack DMs waiting on you, your mentions, alert channels you follow, and your open Jira tickets, refreshed every 5 minutes. It reads them through Claude Code's claude.ai Slack and Atlassian connectors (a short Haiku run, with no local tools and only the search tools allowed), and finds your Slack user and Jira site by itself. **Draft reply** writes a reply with Sonnet, optionally in your own voice (`voiceFile`: any markdown style guide); you edit it in place. **Put in Slack** saves it as a draft in that conversation and opens it, so you send it from Slack yourself: messages an app posts are labelled "Sent using Claude", drafts you send aren't. A safety hook lets only that exact draft through; posting a message directly is disallowed. Settings are in `~/.local/share/herdr-inbox/config.json`.
 
   ![Inbox: Slack DMs, mentions and alerts with a drafted reply; Jira tickets](docs/images/inbox.png)
@@ -74,7 +78,7 @@ You can rerun it at any time; it updates what it installed, keeps your last choi
 | Feature | Id | Needs |
 |---|---|---|
 | [Inbox](#what-you-get) (Slack + Jira, drafted replies) | `inbox` | Claude Code with the claude.ai Slack and Atlassian connectors |
-| [Meeting alerts](#what-you-get) | `meeting-alerts` | macOS |
+| [Meeting alerts and menu bar countdown](#what-you-get) | `meeting-alerts` | macOS |
 | Calendar panel | `calendar` | macOS |
 | Tasks panel and `tasks` command | `tasks` | |
 | Pull requests panel and GitHub banners | `pull-requests` | `gh`, signed in |
